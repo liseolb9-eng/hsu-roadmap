@@ -1,16 +1,23 @@
-import { useMemo, useState } from "react";
+import { useMemo, useState, type ReactNode } from "react";
 import { check, rules, summarize } from "../shared/plan.ts";
 import { SEMS, type Item } from "../shared/types.ts";
 import { ix, pairName, patchMap, track, trackName, useStore, view } from "./store.ts";
 import { ROWS } from "./Board.tsx";
 import { CreditBar } from "./CreditBar.tsx";
-import { Empty } from "./ui.tsx";
+import { Interview } from "./Notes.tsx";
+import { Empty, go, useRoute } from "./ui.tsx";
 
 const NAME = "roadmap.name";
+const FORMS = [["plan", "로드맵 + 이수내역"], ["story", "한 장 포트폴리오"], ["notes", "면접 노트"]] as const;
 export function Portfolio() {
+  const st = useStore(), [, q] = useRoute(), want = q.get("form");
+  const form = !st.maps.length || want === "notes" ? "notes" : want === "story" ? "story" : "plan";
+  const tabs = <div className="chips" role="group" aria-label="서식">{FORMS.filter(([k]) => k === "notes" || st.maps.length).map(([k, n]) => <button key={k} aria-pressed={form === k} onClick={() => go(`portfolio?form=${k}`)}>{n}</button>)}</div>;
+  return form === "notes" ? <div className="page port"><div className="page-head no-print"><h1>포트폴리오</h1></div><div className="no-print">{tabs}</div><Interview /></div> : <Papers form={form} tabs={tabs} />;
+}
+function Papers({ form, tabs }: { form: "plan" | "story"; tabs: ReactNode }) {
   const st = useStore();
   const [id, setId] = useState((st.maps.find((m) => m.rep) ?? st.maps[0]).id);
-  const [form, setForm] = useState<"plan" | "story">("plan");
   const [name, setName] = useState(() => localStorage.getItem(NAME) ?? ""), [gpa, setGpa] = useState(true), [intro, setIntro] = useState("");
   const map = useMemo(() => view(st, st.maps.find((m) => m.id === id) ?? st.maps[0]), [st.maps, st.record, id]);
   const s = useMemo(() => summarize(ix, map), [map]);
@@ -19,7 +26,7 @@ export function Portfolio() {
       <div className="no-print">
         <div className="page-head"><h1>포트폴리오</h1><button className="btn main" onClick={() => { track("포트폴리오 저장"); window.print(); }}>인쇄하거나 PDF로 저장</button></div>
         <div className="port-opts">
-          <div className="chips" role="group" aria-label="서식"><button aria-pressed={form === "plan"} onClick={() => setForm("plan")}>로드맵 + 이수내역</button><button aria-pressed={form === "story"} onClick={() => setForm("story")}>한 장 포트폴리오</button></div>
+          {tabs}
           <label className="inline">로드맵 <select value={map.id} onChange={(e) => setId(e.target.value)}>{st.maps.map((m) => <option key={m.id} value={m.id}>{m.title}{m.rep ? " (대표)" : ""}</option>)}</select></label>
           <label className="inline">이름 <input value={name} maxLength={20} placeholder="이 기기에만 저장돼요" onChange={(e) => { setName(e.target.value); localStorage.setItem(NAME, e.target.value); }} /></label>
           <label className="pick"><input type="checkbox" checked={gpa} onChange={(e) => setGpa(e.target.checked)} />성적 넣기</label>

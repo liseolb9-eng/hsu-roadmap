@@ -8,6 +8,8 @@ import { Explore } from "./Explore.tsx";
 import { Tracks } from "./Tracks.tsx";
 import { Portfolio } from "./Portfolio.tsx";
 import { Admin } from "./Admin.tsx";
+import { Intro } from "./Intro.tsx";
+import { NotePage } from "./Notes.tsx";
 import { rules } from "../shared/plan.ts";
 
 const NAV = [["", "로드맵"], ["term", "이번 학기"], ["explore", "둘러보기"], ["tracks", "트랙 찾기"], ["portfolio", "포트폴리오"]];
@@ -20,7 +22,8 @@ export function App() {
   const page = path.split("/")[0];
   if (page === "admin") return <Admin />;
   const ready = s.phase === "ready";
-  const need = page === "" || page === "term" || page === "portfolio";
+  // 기록은 로드맵과 따로 남으므로, 로드맵을 모두 지웠어도 면접 노트는 볼 수 있다
+  const bare = !ready || !s.maps.length, kept = ready && s.notes.length > 0, note = path === "term/note";
   return (
     <>
       <header className="top">
@@ -41,7 +44,8 @@ export function App() {
       <main id="main">
         {s.phase === "loading" ? <p className="page muted">불러오는 중이에요.</p>
           : s.phase === "down" ? <div className="page"><h1>서버에 연결하지 못했어요</h1><p>인터넷 연결을 확인한 뒤 다시 불러와 주세요. 저장하지 못한 내용은 이 기기에 남아 있어요.</p><button className="btn main" onClick={() => void load()}>다시 불러오기</button></div>
-          : need && (!ready || !s.maps.length) ? <Start />
+          : bare && page === "" ? <Start /> : bare && (page === "term" || page === "portfolio") && !(kept && (note || page === "portfolio")) ? <Intro page={page} />
+          : note ? <NotePage />
           : page === "" ? <Board /> : page === "new" ? <Start /> : page === "term" ? <Term /> : page === "explore" ? <Explore /> : page === "tracks" ? <Tracks /> : page === "portfolio" ? <Portfolio />
           : <div className="page"><h1>없는 화면이에요</h1><button className="btn" onClick={() => go("")}>로드맵으로 가기</button></div>}
       </main>
@@ -60,7 +64,7 @@ export function App() {
       {dlg === "resume" && <Resume onClose={() => setDlg(null)} />}
       {dlg === "delete" && (
         <Modal title="내 데이터 모두 지우기" onClose={() => setDlg(null)}>
-          <p>로드맵 {s.maps.length}개와 이수내역 {s.record.length}개를 서버에서 지워요. 되돌릴 수 없어요.</p>
+          <p>로드맵 {s.maps.length}개와 이수내역 {s.record.length}개, 과목 기록 {s.notes.length}개를 서버에서 지워요. 되돌릴 수 없어요.</p>
           <div className="row"><button className="btn danger" onClick={() => void removeAccount().then(() => { setDlg(null); go(""); toast("모두 지웠어요."); }, (e) => toast(e.message))}>모두 지우기</button><button className="btn" onClick={() => setDlg(null)}>그대로 두기</button></div>
         </Modal>
       )}

@@ -1,4 +1,5 @@
 import { SEMS, type Item, type Kind, type Zone } from "../shared/types.ts";
+import { LIMIT, type Note } from "../shared/note.ts";
 import { GRADES, rules } from "../shared/plan.ts";
 
 export class HttpError extends Error { status: number; constructor(status: number, message: string) { super(message); this.status = status; } }
@@ -33,4 +34,21 @@ export function cleanGoals(v: unknown) {
   const o = (v && typeof v === "object" ? v : {}) as Record<string, unknown>;
   // 학기별 목표와 함께 트랙을 고른 이유(why), 상담 질문(ask)을 둔다
   return Object.fromEntries([...SEMS, "why", "ask"].filter((s) => o[s]).map((s) => [s, text(o[s], s.length === 3 && s[1] === "-" ? 200 : 500)]));
+}
+export function cleanNote(v: unknown): Note {
+  const o = (v && typeof v === "object" ? v : {}) as Record<string, unknown>;
+  const key = text(o.key, 90), title = text(o.title, LIMIT.title).trim();
+  if (!key || !title || !SEMS.includes(o.sem as string)) return bad("기록 형식이 맞지 않아요.");
+  const rows = (x: unknown) => {
+    if (x !== undefined && !Array.isArray(x)) return bad("기록 형식이 맞지 않아요.");
+    const list = ((x ?? []) as Record<string, unknown>[]).filter((r) => r && typeof r === "object" && text(r.id, 40));
+    if (list.length > LIMIT.rows) return bad(`한 과목에 ${LIMIT.rows}개까지 적을 수 있어요.`);
+    return list;
+  };
+  return {
+    key, title, sem: o.sem as string,
+    works: rows(o.works).map((r) => ({ id: text(r.id, 40), kind: r.kind === "프로젝트" ? "프로젝트" : "과제", title: text(r.title, LIMIT.title), what: text(r.what, LIMIT.what), role: text(r.role, LIMIT.role), link: text(r.link, LIMIT.link) })),
+    troubles: rows(o.troubles).map((r) => ({ id: text(r.id, 40), problem: text(r.problem, LIMIT.trouble), tried: text(r.tried, LIMIT.trouble), fix: text(r.fix, LIMIT.trouble), learned: text(r.learned, LIMIT.trouble) })),
+    exam: text(o.exam, LIMIT.long), study: text(o.study, LIMIT.long), insight: text(o.insight, LIMIT.insight),
+  };
 }

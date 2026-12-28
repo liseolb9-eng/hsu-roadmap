@@ -114,3 +114,34 @@ test("졸업생 로드맵은 따로 찾고, 만들어 본 조합은 5명부터 �
     assert.ok(s.events.some((e) => e.name === "트랙 추천") && !s.events.some((e) => e.name === "없는 기능"));
   } finally { fresh.close(); fresh.closeAllConnections(); }
 });
+
+const note = { key: "V020002", title: "자료구조", sem: "2-1", works: [{ id: "w1", kind: "프로젝트", title: "길찾기", what: "비밀 내용", role: "탐색", link: "github.com/a/b" }], troubles: [{ id: "t1", problem: "느림", tried: "", fix: "힙", learned: "" }], exam: "트리", study: "", insight: "비밀 직관" };
+test("과목 기록은 본인만 보고, 공개 로드맵에 나가지 않고, 계정과 함께 지워진다", async () => {
+  const a = client(), b = client();
+  assert.equal((await a("GET", "/notes")).status, 401);
+  const { data } = await a("POST", "/session"); await b("POST", "/session");
+  assert.notEqual(data.me.tag, (await b("GET", "/me")).data.tag);
+  assert.equal((await a("PUT", "/notes", { note, version: 0 })).data.version, 1);
+  assert.equal((await a("PUT", "/notes", { note, version: 0 })).status, 409);
+  assert.equal((await a("PUT", "/notes", { note: { ...note, exam: "그래프" }, version: 1 })).data.version, 2);
+  assert.equal((await a("PUT", "/notes", { note, version: 1 })).status, 409);
+  assert.deepEqual((await a("GET", "/notes")).data.notes, [{ ...note, exam: "그래프", version: 2 }]);
+  assert.deepEqual((await b("GET", "/notes")).data.notes, []);
+  await b("DELETE", "/notes", { key: note.key });
+  assert.equal((await a("GET", "/notes")).data.notes.length, 1);
+  const m = (await a("POST", "/roadmaps", { title: "기록 있는 로드맵", track1: "T02", items: [item] })).data;
+  await a("PUT", `/roadmaps/${m.id}`, { ...m, public: true });
+  assert.doesNotMatch(JSON.stringify((await b("GET", `/explore/${m.id}`)).data), /비밀|insight|works/);
+  await a("DELETE", "/me");
+  assert.equal(db.all("SELECT 1 FROM notes").length, 0);
+});
+
+test("기록 형식이 틀리거나 너무 많으면 거절하고, 긴 글은 정한 길이까지만 받는다", async () => {
+  const a = client(); await a("POST", "/session");
+  for (const bad of [null, {}, { ...note, sem: "9-1" }, { ...note, title: " " }, { ...note, works: "x" }, { ...note, works: Array.from({ length: 11 }, (_, i) => ({ id: "w" + i })) }]) assert.equal((await a("PUT", "/notes", { note: bad })).status, 400);
+  await a("PUT", "/notes", { note: { ...note, insight: "가".repeat(900) } });
+  assert.equal((await a("GET", "/notes")).data.notes[0].insight.length, 500);
+  for (let i = 1; i < 120; i++) await a("PUT", "/notes", { note: { ...note, key: "K" + i } });
+  assert.equal((await a("PUT", "/notes", { note: { ...note, key: "K120" } })).status, 400);
+  assert.equal((await a("PUT", "/notes", { note, version: 1 })).status, 200, "꽉 차도 있던 기록은 고칠 수 있다");
+});

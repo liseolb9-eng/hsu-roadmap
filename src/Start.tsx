@@ -6,7 +6,7 @@ import { createMap, ensureSession, ix, setNow, tags, toast, track, trackName, us
 import { CreditBar } from "./CreditBar.tsx";
 import { RulesBox } from "./Guard.tsx";
 import { safeDraft } from "../shared/safe.ts";
-import { Back, go, useRoute } from "./ui.tsx";
+import { Rail, go, useRoute } from "./ui.tsx";
 
 export function PathPick({ id, value, onChange }: { id: string; value: string; onChange: (v: string) => void }) {
   const t = ix.tracks.get(id);
@@ -90,11 +90,7 @@ export function Start() {
   };
   return (
     <div className={"flow" + (step === "done" ? " wide" : "")}>
-      <div className="rail">
-        <button className="icon" aria-label="이전 질문" disabled={!at} onClick={() => open(steps[at - 1])}><Back /></button>
-        <div className="rail-line" aria-hidden="true" style={{ "--p": at / (steps.length - 1) } as CSSProperties}><i /><b /></div>
-        <span className="rail-name" aria-live="polite">{at + 1}/{steps.length} · {NAME[step]}</span>
-      </div>
+      <Rail at={at} total={steps.length} name={NAME[step]} onBack={at ? () => open(steps[at - 1]) : undefined} />
       {screen()}
     </div>
   );

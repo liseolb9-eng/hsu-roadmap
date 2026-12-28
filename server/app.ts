@@ -5,13 +5,14 @@ import { extname, join, relative } from "node:path";
 import { gzipSync } from "node:zlib";
 import catalogJson from "../data/catalog.json" with { type: "json" };
 import { SEMS, type Catalog, type Item } from "../shared/types.ts";
+import { LIMIT } from "../shared/note.ts";
 import type { Db } from "./db.ts";
-import { HttpError, cleanGoals, cleanItems, text } from "./validate.ts";
+import { HttpError, cleanGoals, cleanItems, cleanNote, text } from "./validate.ts";
 
 const catalog = catalogJson as unknown as Catalog;
 const trackName = new Map(catalog.tracks.map((t) => [t.id, t.name]));
-const BADGES = ["졸업생", "추천", "우수"], COUNTED = ["초안 만들기", "계획 최적화", "성적 붙여넣기", "트랙 추천", "트랙 비교", "트랙 바꿔보기", "학기 마치기", "로드맵 공개", "포트폴리오 저장"];
-const DAY = 86400_000, MIN_GROUP = 5, MAX_BODY = 400_000;
+const BADGES = ["졸업생", "추천", "우수"], COUNTED = ["초안 만들기", "계획 최적화", "성적 붙여넣기", "트랙 추천", "트랙 비교", "트랙 바꿔보기", "학기 마치기", "로드맵 공개", "포트폴리오 저장", "과목 기록", "면접 노트 저장"];
+const DAY = 86400_000, MIN_GROUP = 5, MAX_BODY = 400_000, MAX_NOTES = 3_000_000;
 export const sha = (s: string) => createHash("sha256").update(s).digest("hex");
 const ALPHA = "ABCDEFGHJKMNPQRSTVWXYZ23456789";
 export const newCode = () => Array.from({ length: 4 }, () => Array.from({ length: 4 }, () => ALPHA[randomInt(ALPHA.length)]).join("")).join("-");
@@ -64,7 +65,8 @@ export function createApp({ db, adminKey, dist, secure = false }: { db: Db; admi
   const track = (v: unknown) => (typeof v === "string" && (v === "" || trackName.has(v)) ? v : "");
   const sem = (v: unknown) => (SEMS.includes(v as string) ? (v as string) : "1-1");
   const mapOut = (r: MapRow) => ({ id: r.id, title: r.title, career: r.career, track1: r.track1, track2: r.track2, items: JSON.parse(r.items), after: r.after, goals: JSON.parse(r.goals), version: r.version, rep: !!r.rep, public: !!r.public, badge: r.badge, imports: r.imports, updated: r.updated });
-  const meOut = (u: UserRow) => ({ now: u.now, record: JSON.parse(u.record), version: u.version, roadmaps: db.all<MapRow>("SELECT * FROM roadmaps WHERE user_id=? ORDER BY rep DESC, created", u.id).map(mapOut) });
+  // tag는 저장하지 못한 내용을 다른 계정에 되살리지 않으려고 기기에서 견주는 값이다
+  const meOut = (u: UserRow) => ({ tag: sha("tag:" + u.id).slice(0, 12), now: u.now, record: JSON.parse(u.record), version: u.version, roadmaps: db.all<MapRow>("SELECT * FROM roadmaps WHERE user_id=? ORDER BY rep DESC, created", u.id).map(mapOut) });
   const mapIn = (b: Record<string, unknown>) => ({ title: text(b.title, 60).trim() || "내 로드맵", career: text(b.career, 60).trim(), track1: track(b.track1), track2: track(b.track2), items: JSON.stringify(cleanItems(b.items ?? [], null).filter((i) => !i.done)), after: text(b.after, 3000), goals: JSON.stringify(cleanGoals(b.goals)) });
   const card = (r: MapRow) => ({ id: r.id, title: r.title, career: r.career, track1: r.track1, track2: r.track2, badge: r.badge, imports: r.imports, demo: !!r.demo, updated: r.updated });
 
@@ -125,6 +127,17 @@ export function createApp({ db, adminKey, dist, secure = false }: { db: Db; admi
       });
       return {};
     }],
+    // 과목 기록은 본인만 읽고 쓴다. 공개 로드맵, 관리자 화면, 통계 어디에도 넣지 않는다
+    ["GET", /^\/api\/notes$/, (req) => ({ notes: db.all<{ data: string; version: number }>("SELECT data,version FROM notes WHERE user_id=?", userOf(req).id).map((r) => ({ ...JSON.parse(r.data), version: r.version })) })],
+    ["PUT", /^\/api\/notes$/, async (req) => {
+      const u = userOf(req), b = await body(req), n = cleanNote(b.note), data = JSON.stringify(n), v = Number(b.version) || 0;
+      const sum = db.get<{ n: number; size: number | null }>("SELECT count(*) n, sum(length(data)) size FROM notes WHERE user_id=? AND key<>?", u.id, n.key)!;
+      if (sum.n >= LIMIT.notes || (sum.size ?? 0) + data.length > MAX_NOTES) throw new HttpError(400, "기록을 더 저장할 자리가 없어요. 쓰지 않는 기록을 지워 주세요.");
+      const r = v ? db.run("UPDATE notes SET data=?, version=version+1, updated=? WHERE user_id=? AND key=? AND version=?", data, Date.now(), u.id, n.key, v) : db.run("INSERT OR IGNORE INTO notes VALUES(?,?,?,1,?)", u.id, n.key, data, Date.now());
+      if (!r.changes) throw new HttpError(409, "다른 기기에서 먼저 바뀌었어요.");
+      return { version: v + 1 };
+    }],
+    ["DELETE", /^\/api\/notes$/, async (req) => { const u = userOf(req), b = await body(req); db.run("DELETE FROM notes WHERE user_id=? AND key=?", u.id, text(b.key, 90)); return {}; }],
     ["GET", /^\/api\/explore$/, (_req, _res, _p, q) => {
       const t = track(q.get("track")), badge = BADGES.includes(q.get("badge") ?? "") ? q.get("badge")! : "", word = text(q.get("q"), 40).trim(), page = Math.max(0, Math.min(200, Number(q.get("page")) || 0));
       // 검색어는 제목·진로뿐 아니라 트랙 이름에서도 찾는다
