@@ -54,3 +54,4 @@ export const X = () => <I d="M5 5l10 10M15 5L5 15" />;
 export const Plus = () => <I d="M10 4v12M4 10h12" />;
 export const Down = () => <I d="M5.5 8l4.5 4.5L14.5 8" />;
 export const Undo = () => <I d="M7 5L3.5 8.5 7 12M4 8.5h7.5a4 4 0 010 8H8" />;
+export const Back = () => <I d="M16 10H4.5M9.5 4.5L4 10l5.5 5.5" />;

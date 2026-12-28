@@ -124,3 +124,12 @@ test("고용24 흥미 유형만 골라도 근거와 함께 추천한다", () => 
   for (const [c] of tags.types) { const r = recommend(ix, tags, [], "", [], [c]); assert.ok(r.length >= 3, c); assert.match(r[0].reasons[0], /흥미 유형/); }
   assert.equal(recommend(ix, tags, [], "", [], []).length, 0);
 });
+
+test("희망 진로는 '개발자' 같은 흔한 말보다 분야를 먼저 본다", () => {
+  const top = (career: string) => recommend(ix, tags, [], career, []).map((m) => m.track.name);
+  assert.equal(top("앱 개발자")[0], "모바일소프트웨어트랙");
+  assert.equal(top("게임 디자이너")[0], "게임그래픽디자인트랙");
+  assert.equal(top("UX 디자이너")[0], "UX/UI디자인트랙");
+  assert.equal(top("한국어 교사")[0], "한국어교육트랙");
+  assert.ok(top("데이터 분석가").slice(0, 4).includes("빅데이터트랙"));
+});
