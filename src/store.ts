@@ -1,0 +1,159 @@
+import { useSyncExternalStore } from "react";
+import catalogJson from "../data/catalog.json";
+import activitiesJson from "../data/activities.json";
+import interestsJson from "../data/interests.json";
+import { Index } from "../shared/plan.ts";
+import { newId } from "../shared/draft.ts";
+import type { Tags } from "../shared/recommend.ts";
+import { SEMS, type Catalog, type Item, type Roadmap } from "../shared/types.ts";
+
+export const ix = new Index(catalogJson as unknown as Catalog);
+export const tags = interestsJson as unknown as Tags;
+export const activities = activitiesJson as { source: string; extras: { name: string; area: string; points?: number }[]; systems: { name: string; note: string }[]; external: string[] };
+export const trackName = (id: string) => ix.tracks.get(id)?.name ?? "";
+export const pairName = (r: { track1: string; track2: string }) => [trackName(r.track1), trackName(r.track2)].filter(Boolean).join(" + ") || "트랙 미정";
+
+export interface SavedMap extends Roadmap { version: number; rep: boolean; public: boolean; badge: string }
+interface Me { now: string; record: Item[]; version: number; roadmaps: SavedMap[] }
+export type SaveState = "saved" | "saving" | "offline";
+interface State { phase: "loading" | "new" | "ready" | "down"; now: string; record: Item[]; version: number; maps: SavedMap[]; cur: string; save: SaveState; code: string | null; toast: { text: string; undo?: boolean } | null }
+
+let state: State = { phase: "loading", now: "1-1", record: [], version: 0, maps: [], cur: "", save: "saved", code: null, toast: null };
+const subs = new Set<() => void>();
+const set = (p: Partial<State>) => { state = { ...state, ...p }; subs.forEach((f) => f()); };
+export const useStore = () => useSyncExternalStore((f) => { subs.add(f); return () => subs.delete(f); }, () => state);
+
+export class ApiError extends Error { status: number; constructor(status: number, m: string) { super(m); this.status = status; } }
+export async function api<T>(method: string, path: string, body?: unknown): Promise<T> {
+  const r = await fetch("/api" + path, { method, headers: method === "GET" ? {} : { "Content-Type": "application/json" }, body: method === "GET" ? undefined : JSON.stringify(body ?? {}) }).catch(() => { throw new ApiError(0, "서버에 연결하지 못했어요. 인터넷 연결을 확인해 주세요."); });
+  const d = await r.json().catch(() => null);
+  if (!r.ok || !d) throw new ApiError(r.ok ? 502 : r.status, d?.error ?? "서버에 연결하지 못했어요. 잠시 뒤 다시 해 주세요.");
+  return d as T;
+}
+export const track = (name: string) => void api("POST", "/count", { name }).catch(() => {});
+
+let toastTimer = 0;
+export function toast(text: string, undo = false) { clearTimeout(toastTimer); set({ toast: { text, undo } }); toastTimer = window.setTimeout(() => set({ toast: null }), undo ? 7000 : 4000); }
+
+/* ---------- 저장 ---------- */
+const PENDING = "roadmap.pending", CUR = "roadmap.current";
+const dirty = { me: false, maps: new Set<string>() };
+let timer = 0, running = false;
+const remember = () => {
+  try {
+    if (!dirty.me && !dirty.maps.size) return localStorage.removeItem(PENDING);
+    localStorage.setItem(PENDING, JSON.stringify({ me: dirty.me ? { now: state.now, record: state.record, version: state.version } : null, maps: state.maps.filter((m) => dirty.maps.has(m.id)) }));
+  } catch { /* 저장 공간이 없으면 서버 저장만 쓴다 */ }
+};
+const schedule = (ms = 600) => { set({ save: "saving" }); remember(); clearTimeout(timer); timer = window.setTimeout(flush, ms); };
+export async function flush() {
+  if (running) return;
+  running = true;
+  clearTimeout(timer);
+  try {
+    while (dirty.me || dirty.maps.size) {
+      if (dirty.me) {
+        dirty.me = false;
+        try { const { version } = await api<{ version: number }>("PUT", "/me", { now: state.now, record: state.record, version: state.version }); set({ version }); } catch (e) { dirty.me = true; throw e; }
+      }
+      for (const id of [...dirty.maps]) {
+        const m = state.maps.find((x) => x.id === id);
+        dirty.maps.delete(id);
+        if (!m) continue;
+        try { const { version } = await api<{ version: number }>("PUT", `/roadmaps/${id}`, m); set({ maps: state.maps.map((x) => (x.id === id ? { ...x, version } : x)) }); } catch (e) { dirty.maps.add(id); throw e; }
+      }
+    }
+    remember();
+    set({ save: "saved" });
+  } catch (e) {
+    if (e instanceof ApiError && e.status === 409) { dirty.me = false; dirty.maps.clear(); remember(); await load(); toast(e.message); }
+    else if (e instanceof ApiError && e.status >= 400 && e.status < 500 && e.status !== 429) { dirty.me = false; dirty.maps.clear(); remember(); toast(`저장하지 못했어요. ${e.message}`); if (e.status === 401) set({ phase: "new" }); else await load(); }
+    else { remember(); set({ save: "offline" }); timer = window.setTimeout(flush, 5000); }
+  } finally { running = false; }
+}
+window.addEventListener("online", () => { if (state.save === "offline") void flush(); });
+window.addEventListener("beforeunload", (e) => { if (dirty.me || dirty.maps.size) e.preventDefault(); });
+
+function accept(me: Me, extra: Partial<State> = {}) {
+  let cur = state.cur;
+  try { cur ||= localStorage.getItem(CUR) ?? ""; } catch { /* 무시 */ }
+  if (!me.roadmaps.some((m) => m.id === cur)) cur = me.roadmaps[0]?.id ?? "";
+  history.length = 0;
+  set({ phase: "ready", now: me.now, record: me.record, version: me.version, maps: me.roadmaps, cur, save: "saved", ...extra });
+}
+export async function load() {
+  try {
+    const me = await api<Me>("GET", "/me");
+    accept(me);
+    const raw = localStorage.getItem(PENDING);
+    if (raw) {
+      // 지난번에 저장하지 못한 내용. 그사이 다른 기기에서 바뀌지 않았을 때만 되살린다
+      const p = JSON.parse(raw) as { me: Pick<Me, "now" | "record" | "version"> | null; maps: SavedMap[] };
+      if (p.me?.version === state.version) { dirty.me = true; set(p.me); }
+      for (const m of p.maps) if (state.maps.some((x) => x.id === m.id && x.version === m.version)) { dirty.maps.add(m.id); set({ maps: state.maps.map((x) => (x.id === m.id ? m : x)) }); }
+      schedule(0);
+    }
+  } catch (e) { set({ phase: e instanceof ApiError && e.status === 401 ? "new" : "down" }); }
+}
+export async function ensureSession(now: string) {
+  if (state.phase === "ready") return;
+  const { code, me } = await api<{ code: string; me: Me }>("POST", "/session", { now });
+  accept(me, { code });
+}
+export async function resume(code: string) { const { me } = await api<{ me: Me }>("POST", "/session/resume", { code }); accept(me, { cur: me.roadmaps[0]?.id ?? "" }); }
+export async function newCode() { const { code } = await api<{ code: string }>("POST", "/me/code"); set({ code }); }
+export const hideCode = () => set({ code: null });
+export async function signOut() { await flush(); await api("POST", "/session/end"); localStorage.removeItem(CUR); set({ phase: "new", maps: [], record: [], cur: "" }); }
+export async function removeAccount() { await api("DELETE", "/me"); localStorage.removeItem(CUR); localStorage.removeItem(PENDING); set({ phase: "new", maps: [], record: [], cur: "" }); }
+
+/* ---------- 로드맵 보기와 고치기 ---------- */
+// 이수한 항목은 사실이라 모든 로드맵이 함께 쓴다. 계획 항목만 로드맵마다 따로 저장한다
+const LOW = ["C+", "C0", "D+", "D0", "F"];
+const covered = (record: Item[], i: Item) => record.some((r) => r.id === i.id || (!!i.code && r.code === i.code && !LOW.includes(r.grade ?? "")));
+export const view = (s: State, m: SavedMap): SavedMap => ({ ...m, items: [...s.record, ...m.items.filter((i) => !covered(s.record, i))] });
+export const current = (s: State) => { const m = s.maps.find((x) => x.id === s.cur); return m ? view(s, m) : null; };
+
+const history: { cur: string; record: Item[]; items: Item[] }[] = [];
+export function setItems(items: Item[], message?: string) {
+  const m = state.maps.find((x) => x.id === state.cur);
+  if (!m) return;
+  history.push({ cur: m.id, record: state.record, items: m.items });
+  if (history.length > 50) history.shift();
+  const hidden = m.items.filter((i) => covered(state.record, i) && !items.some((x) => x.id === i.id));
+  write(m.id, items.filter((i) => i.done), [...items.filter((i) => !i.done), ...hidden]);
+  if (message) toast(message, true);
+}
+function write(id: string, record: Item[], items: Item[]) {
+  if (JSON.stringify(record) !== JSON.stringify(state.record)) dirty.me = true;
+  dirty.maps.add(id);
+  set({ record, maps: state.maps.map((x) => (x.id === id ? { ...x, items } : x)) });
+  schedule();
+}
+export const canUndo = () => history.some((h) => h.cur === state.cur);
+export function undo() {
+  const h = history.pop();
+  if (!h || h.cur !== state.cur) return;
+  write(h.cur, h.record, h.items);
+  set({ toast: null });
+}
+export function patchMap(p: Partial<SavedMap>, id = state.cur) { dirty.maps.add(id); set({ maps: state.maps.map((x) => (x.id === id ? { ...x, ...p } : x)) }); schedule(); }
+export const patchItem = (id: string, p: Partial<Item>, message?: string) => { const v = current(state); if (v) setItems(v.items.map((i) => (i.id === id ? { ...i, ...p } : i)), message); };
+export const moveItems = (moves: { id: string; sem: string }[], message?: string) => { const v = current(state); if (v) setItems(v.items.map((i) => { const m = moves.find((x) => x.id === i.id); return m ? { ...i, sem: m.sem } : i; }), message); };
+export const removeItem = (id: string) => { const v = current(state); if (v) setItems(v.items.filter((i) => i.id !== id), "항목을 뺐어요."); };
+export const addItems = (items: Omit<Item, "id">[], replace?: string) => {
+  const v = current(state);
+  if (v) setItems([...v.items.filter((i) => i.id !== replace), ...items.map((i) => ({ ...i, id: newId() }))], items.length === 1 ? `${items[0].title} 담았어요.` : `${items.length}개를 담았어요.`);
+};
+export function setNow(now: string) { if (!SEMS.includes(now)) return; dirty.me = true; set({ now }); schedule(); }
+export function setCur(cur: string) { try { localStorage.setItem(CUR, cur); } catch { /* 무시 */ } set({ cur }); }
+export async function createMap(m: Partial<Roadmap>) {
+  await flush();
+  const items = m.items ?? [];
+  const made = await api<SavedMap>("POST", "/roadmaps", { ...m, items: items.filter((i) => !i.done) });
+  set({ maps: [...state.maps, made] });
+  setCur(made.id);
+  return made;
+}
+export async function setRep(id: string) { await flush(); await api("POST", `/roadmaps/${id}/rep`); set({ maps: state.maps.map((m) => ({ ...m, rep: m.id === id })) }); toast("대표 로드맵으로 정했어요."); }
+export async function deleteMap(id: string) { await flush(); await api("DELETE", `/roadmaps/${id}`); dirty.maps.delete(id); set({ cur: "" }); await load(); }
+export { newId };

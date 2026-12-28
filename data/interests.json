@@ -1,0 +1,313 @@
+{
+ "note": "관심사와 트랙을 잇는 점수는 개발팀이 트랙 소개를 읽고 정한 값입니다. 학교 공식 자료가 아니며 이 파일에서 바꿀 수 있습니다.",
+ "interests": [
+  {
+   "id": "code",
+   "label": "코드로 뭔가 만들기",
+   "types": "IR"
+  },
+  {
+   "id": "data",
+   "label": "숫자·데이터에서 답 찾기",
+   "types": "IC"
+  },
+  {
+   "id": "machine",
+   "label": "기계·로봇·회로 다루기",
+   "types": "RI"
+  },
+  {
+   "id": "money",
+   "label": "돈과 시장의 흐름 읽기",
+   "types": "EC"
+  },
+  {
+   "id": "biz",
+   "label": "사업 기획하고 운영하기",
+   "types": "ES"
+  },
+  {
+   "id": "policy",
+   "label": "사회 문제와 제도 고민하기",
+   "types": "SE"
+  },
+  {
+   "id": "visual",
+   "label": "그리고 디자인하기",
+   "types": "A"
+  },
+  {
+   "id": "video",
+   "label": "영상·게임·캐릭터 만들기",
+   "types": "AE"
+  },
+  {
+   "id": "fashion",
+   "label": "패션·뷰티 스타일링",
+   "types": "AE"
+  },
+  {
+   "id": "space",
+   "label": "공간과 도시 꾸미기",
+   "types": "AR"
+  },
+  {
+   "id": "story",
+   "label": "글·역사·이야기 다루기",
+   "types": "AI"
+  },
+  {
+   "id": "lang",
+   "label": "외국어로 소통하기",
+   "types": "SA"
+  },
+  {
+   "id": "people",
+   "label": "사람을 가르치고 돕기",
+   "types": "S"
+  },
+  {
+   "id": "stage",
+   "label": "몸으로 표현하고 무대에 서기",
+   "types": "AS"
+  },
+  {
+   "id": "security",
+   "label": "보안·안전 지키기",
+   "types": "CI"
+  }
+ ],
+ "tracks": {
+  "T01": {
+   "code": 3,
+   "machine": 1
+  },
+  "T02": {
+   "data": 3,
+   "code": 2
+  },
+  "T03": {
+   "code": 3,
+   "video": 3
+  },
+  "T04": {
+   "code": 3,
+   "visual": 1
+  },
+  "T05": {
+   "machine": 3,
+   "code": 1
+  },
+  "T06": {
+   "machine": 3
+  },
+  "T07": {
+   "machine": 3,
+   "visual": 1
+  },
+  "T08": {
+   "machine": 3,
+   "code": 2
+  },
+  "T09": {
+   "data": 2,
+   "biz": 2,
+   "machine": 1
+  },
+  "T10": {
+   "data": 3,
+   "code": 1,
+   "biz": 1
+  },
+  "T11": {
+   "lang": 2,
+   "money": 2,
+   "biz": 2
+  },
+  "T12": {
+   "biz": 3,
+   "lang": 2
+  },
+  "T13": {
+   "money": 3,
+   "data": 2
+  },
+  "T14": {
+   "money": 3,
+   "data": 1
+  },
+  "T15": {
+   "policy": 3,
+   "people": 1
+  },
+  "T16": {
+   "policy": 3,
+   "story": 1
+  },
+  "T17": {
+   "space": 2,
+   "money": 3
+  },
+  "T18": {
+   "space": 3,
+   "policy": 2,
+   "data": 1
+  },
+  "T19": {
+   "biz": 3,
+   "people": 1
+  },
+  "T20": {
+   "data": 3,
+   "biz": 2
+  },
+  "T21": {
+   "money": 3,
+   "biz": 1
+  },
+  "T22": {
+   "fashion": 3,
+   "biz": 2
+  },
+  "T23": {
+   "fashion": 3,
+   "visual": 2
+  },
+  "T24": {
+   "fashion": 3,
+   "visual": 1,
+   "video": 1
+  },
+  "T25": {
+   "visual": 3,
+   "video": 2
+  },
+  "T26": {
+   "visual": 3
+  },
+  "T27": {
+   "video": 3,
+   "visual": 2
+  },
+  "T28": {
+   "visual": 3,
+   "code": 1,
+   "people": 1
+  },
+  "T29": {
+   "space": 3,
+   "visual": 2
+  },
+  "T30": {
+   "space": 2,
+   "visual": 2,
+   "fashion": 1
+  },
+  "T31": {
+   "video": 3,
+   "visual": 2
+  },
+  "T32": {
+   "fashion": 3,
+   "biz": 1
+  },
+  "T33": {
+   "lang": 3,
+   "story": 2
+  },
+  "T34": {
+   "lang": 3,
+   "people": 1
+  },
+  "T35": {
+   "people": 3,
+   "lang": 2
+  },
+  "T36": {
+   "story": 3,
+   "space": 1
+  },
+  "T37": {
+   "story": 3,
+   "video": 1
+  },
+  "T38": {
+   "story": 2,
+   "people": 2,
+   "data": 1
+  },
+  "T39": {
+   "story": 2,
+   "data": 2,
+   "people": 1
+  },
+  "T40": {
+   "visual": 3,
+   "story": 1
+  },
+  "T41": {
+   "visual": 3
+  },
+  "T42": {
+   "stage": 3
+  },
+  "T43": {
+   "stage": 3
+  },
+  "T44": {
+   "stage": 3
+  },
+  "T45": {
+   "story": 3,
+   "video": 2
+  },
+  "T46": {
+   "code": 3,
+   "data": 2
+  },
+  "T47": {
+   "security": 3,
+   "code": 2
+  },
+  "T48": {
+   "machine": 3,
+   "code": 1
+  },
+  "T49": {
+   "biz": 3,
+   "money": 1
+  }
+ },
+ "types": [
+  [
+   "R",
+   "현실형",
+   "손과 도구로 만들기"
+  ],
+  [
+   "I",
+   "탐구형",
+   "분석하고 연구하기"
+  ],
+  [
+   "A",
+   "예술형",
+   "표현하고 창작하기"
+  ],
+  [
+   "S",
+   "사회형",
+   "가르치고 돕기"
+  ],
+  [
+   "E",
+   "진취형",
+   "이끌고 설득하기"
+  ],
+  [
+   "C",
+   "관습형",
+   "정리하고 관리하기"
+  ]
+ ]
+}

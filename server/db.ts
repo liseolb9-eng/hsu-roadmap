@@ -1,0 +1,38 @@
+import { DatabaseSync, type SQLInputValue } from "node:sqlite";
+import { mkdirSync } from "node:fs";
+import { dirname } from "node:path";
+
+export function openDb(path: string) {
+  if (path !== ":memory:") mkdirSync(dirname(path), { recursive: true });
+  const db = new DatabaseSync(path);
+  db.exec(`
+    PRAGMA journal_mode = WAL; PRAGMA synchronous = NORMAL; PRAGMA foreign_keys = ON; PRAGMA busy_timeout = 4000;
+    CREATE TABLE IF NOT EXISTS users(
+      id TEXT PRIMARY KEY, code_hash TEXT NOT NULL UNIQUE, now TEXT NOT NULL DEFAULT '1-1',
+      record TEXT NOT NULL DEFAULT '[]', version INTEGER NOT NULL DEFAULT 1,
+      created INTEGER NOT NULL, seen INTEGER NOT NULL, demo INTEGER NOT NULL DEFAULT 0);
+    CREATE TABLE IF NOT EXISTS sessions(token_hash TEXT PRIMARY KEY, user_id TEXT NOT NULL REFERENCES users(id) ON DELETE CASCADE, created INTEGER NOT NULL);
+    CREATE TABLE IF NOT EXISTS roadmaps(
+      id TEXT PRIMARY KEY, user_id TEXT REFERENCES users(id) ON DELETE CASCADE,
+      title TEXT NOT NULL, career TEXT NOT NULL DEFAULT '', track1 TEXT NOT NULL DEFAULT '', track2 TEXT NOT NULL DEFAULT '',
+      items TEXT NOT NULL DEFAULT '[]', after TEXT NOT NULL DEFAULT '', goals TEXT NOT NULL DEFAULT '{}',
+      version INTEGER NOT NULL DEFAULT 1, rep INTEGER NOT NULL DEFAULT 0, public INTEGER NOT NULL DEFAULT 0,
+      badge TEXT NOT NULL DEFAULT '', imports INTEGER NOT NULL DEFAULT 0, demo INTEGER NOT NULL DEFAULT 0,
+      created INTEGER NOT NULL, updated INTEGER NOT NULL);
+    CREATE INDEX IF NOT EXISTS sessions_user ON sessions(user_id);
+    CREATE INDEX IF NOT EXISTS roadmaps_user ON roadmaps(user_id);
+    CREATE INDEX IF NOT EXISTS roadmaps_public ON roadmaps(public, badge, imports, updated);
+    CREATE TABLE IF NOT EXISTS events(day TEXT NOT NULL, name TEXT NOT NULL, count INTEGER NOT NULL, PRIMARY KEY(day, name));
+  `);
+  const cache = new Map<string, ReturnType<DatabaseSync["prepare"]>>();
+  const st = (sql: string) => { let s = cache.get(sql); if (!s) cache.set(sql, (s = db.prepare(sql))); return s; };
+  return {
+    raw: db,
+    get: <T>(sql: string, ...a: SQLInputValue[]) => st(sql).get(...a) as T | undefined,
+    all: <T>(sql: string, ...a: SQLInputValue[]) => st(sql).all(...a) as T[],
+    run: (sql: string, ...a: SQLInputValue[]) => st(sql).run(...a),
+    tx<T>(fn: () => T): T { db.exec("BEGIN IMMEDIATE"); try { const r = fn(); db.exec("COMMIT"); return r; } catch (e) { db.exec("ROLLBACK"); throw e; } },
+    close: () => { cache.clear(); db.close(); },
+  };
+}
+export type Db = ReturnType<typeof openDb>;

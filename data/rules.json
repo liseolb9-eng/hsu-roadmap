@@ -1,0 +1,104 @@
+{
+ "basis": "2024학번 이후 기준 (한성대학교 홈페이지 공개 학사 안내)",
+ "sources": [
+  [
+   "졸업요건",
+   "https://www.hansung.ac.kr/hansung/6217/subview.do"
+  ],
+  [
+   "전공 이수",
+   "https://www.hansung.ac.kr/hansung/6218/subview.do"
+  ],
+  [
+   "교양 이수",
+   "https://www.hansung.ac.kr/hansung/6219/subview.do"
+  ],
+  [
+   "비교과 이수",
+   "https://www.hansung.ac.kr/hansung/6220/subview.do"
+  ]
+ ],
+ "total": 130,
+ "points": 800,
+ "pointsPerSem": 200,
+ "creditsPerSem": 18,
+ "gpa": 2.0,
+ "track": {
+  "전기": 3,
+  "전필": 15,
+  "전선": 21
+ },
+ "deep": {
+  "default": {
+   "전기": 3,
+   "전필": 15,
+   "전선": 60
+  },
+  "CRE": {
+   "전기": 3,
+   "전필": 21,
+   "전선": 54
+  }
+ },
+ "general": {
+  "교필": 13,
+  "선필교": 15,
+  "일교": 3
+ },
+ "areas": [
+  "인문",
+  "사회",
+  "과학기술",
+  "예술·스포츠",
+  "융합"
+ ],
+ "areasNeeded": 4,
+ "requiredGeneral": [
+  [
+   "한성 이마기난스 / AI＋X 전공탐색",
+   [
+    "GEN0924",
+    "GEN1041"
+   ]
+  ],
+  [
+   "사고와 표현",
+   [
+    "GEN0925"
+   ]
+  ],
+  [
+   "AI와 SW 기초",
+   [
+    "GEN0926"
+   ]
+  ],
+  [
+   "영어커뮤니케이션 독해/작문",
+   [
+    "REQ0311",
+    "REQ0312",
+    "REQ0313"
+   ]
+  ],
+  [
+   "영어커뮤니케이션 청취/회화",
+   [
+    "REQ0421",
+    "REQ0422",
+    "REQ0423"
+   ]
+  ]
+ ],
+ "grades": {
+  "A+": 4.5,
+  "A0": 4.0,
+  "B+": 3.5,
+  "B0": 3.0,
+  "C+": 2.5,
+  "C0": 2.0,
+  "D+": 1.5,
+  "D0": 1.0,
+  "F": 0
+ }
+}

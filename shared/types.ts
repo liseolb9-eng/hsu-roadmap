@@ -1,0 +1,32 @@
+export type CourseType = "전기" | "전필" | "전선" | "교필" | "선필교" | "일교";
+export type Zone = "t1" | "t2" | "gen" | "free";
+export type Kind = "course" | "extra" | "system" | "external";
+
+export interface Offer { code: string; type: CourseType; slots: string[] }
+export interface Module { id: string; name: string; kind: string; topics: string[]; courses: string[] }
+export interface Path { career: string; core: string[]; plus: string[] }
+export interface Track {
+  id: string; name: string; college: string; source: "table" | "image" | "none"; url: string;
+  jobs: string[]; certs: string[]; courses: Offer[]; modules: Module[]; paths: Path[];
+}
+export interface Catalog {
+  updated: string; colleges: Record<string, string>;
+  courses: Record<string, { name: string; credits: number }>; general: Offer[]; tracks: Track[];
+}
+
+export interface Item {
+  id: string; kind: Kind; sem: string; title: string; credits: number;
+  code?: string; points?: number; done?: boolean; grade?: string;
+  /** 학교 목록에 없는 과목이거나 학생이 직접 이수구분을 고른 경우 */
+  zone?: Zone;
+  /** 선택필수교양 영역. 학교 공개 자료에 과목별 영역이 없어 학생이 고른다 */
+  area?: string;
+  /** 아직 과목을 정하지 않은 자리 */
+  open?: boolean;
+}
+export interface Roadmap {
+  id: string; title: string; career: string; track1: string; track2: string;
+  items: Item[]; after: string; goals: Record<string, string>;
+}
+export const SEMS = ["1-1", "1-2", "2-1", "2-2", "3-1", "3-2", "4-1", "4-2"];
+export const semName = (s: string) => `${s[0]}학년 ${s[2]}학기`;

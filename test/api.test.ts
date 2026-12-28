@@ -1,0 +1,116 @@
+import { test, before, after } from "node:test";
+import assert from "node:assert/strict";
+import type { AddressInfo } from "node:net";
+import { createApp } from "../server/app.ts";
+import { openDb } from "../server/db.ts";
+
+const db = openDb(":memory:");
+const server = createApp({ db, adminKey: "test-key" });
+let base = "";
+before(() => new Promise<void>((r) => server.listen(0, () => { base = `http://127.0.0.1:${(server.address() as AddressInfo).port}/api`; r(); })));
+after(() => { server.close(); server.closeAllConnections(); db.close(); });
+
+function client() {
+  let cookie = "";
+  return async (method: string, path: string, body?: unknown, headers: Record<string, string> = {}) => {
+    const r = await fetch(base + path, { method, headers: { ...(method === "GET" ? {} : { "Content-Type": "application/json" }), cookie, ...headers }, body: method === "GET" ? undefined : JSON.stringify(body ?? {}) });
+    const c = r.headers.getSetCookie().map((x) => x.split(";")[0]);
+    if (c.length) cookie = c.join("; ");
+    const t = await r.text();
+    return { status: r.status, data: t.startsWith("{") ? JSON.parse(t) : t };
+  };
+}
+const item = { id: "a", kind: "course", sem: "2-1", title: "자료구조", credits: 3, code: "V020002" };
+
+test("가입·저장·다른 기기 이어하기·충돌 감지", async () => {
+  const a = client(), b = client();
+  assert.equal((await a("GET", "/me")).status, 401);
+  const s = await a("POST", "/session", { now: "2-1" });
+  assert.match(s.data.code, /^(\w{4}-){3}\w{4}$/);
+  const m = (await a("POST", "/roadmaps", { title: "하나", track1: "T02", items: [item, { ...item, id: "d", done: true }] })).data;
+  assert.equal(m.rep, true);
+  assert.equal(m.items.length, 1, "이수 과목은 로드맵이 아니라 이수내역에 저장된다");
+  assert.equal((await a("PUT", "/me", { record: [{ ...item, id: "d", grade: "A+" }], now: "2-2", version: 1 })).data.version, 2);
+  const back = await b("POST", "/session/resume", { code: s.data.code.toLowerCase().replaceAll("-", " ") });
+  assert.equal(back.data.me.record[0].grade, "A+");
+  assert.equal((await b("PUT", `/roadmaps/${m.id}`, { ...m, title: "둘" })).status, 200);
+  assert.equal((await a("PUT", `/roadmaps/${m.id}`, { ...m, title: "셋" })).status, 409);
+  assert.equal((await b("POST", "/session/resume", { code: "AAAA-AAAA-AAAA-AAAA" })).status, 404);
+});
+
+test("남의 로드맵은 읽거나 고치거나 지울 수 없다", async () => {
+  const a = client(), b = client();
+  await a("POST", "/session"); await b("POST", "/session");
+  const m = (await a("POST", "/roadmaps", { title: "비공개", items: [item] })).data;
+  assert.equal((await b("GET", `/explore/${m.id}`)).status, 404);
+  assert.equal((await b("PUT", `/roadmaps/${m.id}`, m)).status, 404);
+  await b("DELETE", `/roadmaps/${m.id}`);
+  assert.equal((await a("GET", "/me")).data.roadmaps.length, 1);
+});
+
+test("공개 로드맵에는 성적·이수 여부·학기 목표가 나가지 않는다", async () => {
+  const a = client(), b = client();
+  await a("POST", "/session");
+  await a("PUT", "/me", { record: [{ ...item, grade: "C0" }], version: 1 });
+  const m = (await a("POST", "/roadmaps", { title: "공개해요", career: "분석가", track1: "T02", goals: { "2-1": "비밀 목표", why: "비밀 이유", ask: "비밀 질문", x: "버림" }, items: [] })).data;
+  await a("PUT", `/roadmaps/${m.id}`, { ...m, public: true });
+  assert.deepEqual(Object.keys(m.goals), ["2-1", "why", "ask"]);
+  const r = await b("GET", `/explore/${m.id}`);
+  assert.equal(r.data.items[0].title, "자료구조");
+  assert.doesNotMatch(JSON.stringify(r.data), /C0|grade|done|비밀/);
+  assert.equal((await b("GET", "/explore?q=" + encodeURIComponent("빅데이터"))).data.list.length, 1);
+  assert.equal((await b("GET", "/explore?q=%25")).data.list.length, 0);
+});
+
+test("잘못된 입력을 거절한다", async () => {
+  const a = client();
+  await a("POST", "/session");
+  assert.equal((await a("POST", "/roadmaps", { items: [{ ...item, sem: "9-9" }] })).status, 400);
+  assert.equal((await a("POST", "/roadmaps", { items: [item, item] })).status, 400);
+  assert.equal((await a("POST", "/roadmaps", { after: "가".repeat(200_000) })).status, 413);
+  assert.equal((await a("POST", "/roadmaps", {}, { "Content-Type": "text/plain" })).status, 415);
+  assert.equal((await a("POST", "/roadmaps", {}, { "sec-fetch-site": "cross-site" })).status, 403);
+});
+
+test("관리자 기능은 키가 있어야 쓰고, 5명 미만 묶음은 보이지 않는다", async () => {
+  const a = client();
+  assert.equal((await a("GET", "/admin/stats")).status, 401);
+  assert.equal((await a("GET", "/admin/export.csv")).status, 401);
+  assert.equal((await a("POST", "/admin/login", { key: "x" })).status, 401);
+  assert.equal((await a("POST", "/admin/login", { key: "test-key" })).status, 200);
+  const s = (await a("GET", "/admin/stats")).data;
+  assert.equal(s.careers.length, 0);
+  assert.ok(s.totals.이용자 >= 3);
+  const up = await a("POST", "/admin/recommended", { title: "센터 추천", track1: "T01", items: [item] });
+  assert.equal((await a("GET", "/explore")).data.list[0].id, up.data.id);
+});
+
+test("계정을 지우면 로드맵과 로그인도 함께 지워진다", async () => {
+  const a = client();
+  const { data } = await a("POST", "/session");
+  await a("POST", "/roadmaps", { title: "지울 것" });
+  await a("DELETE", "/me");
+  assert.equal((await a("GET", "/me")).status, 401);
+  assert.equal((await client()("POST", "/session/resume", { code: data.code })).status, 404);
+  assert.equal(db.all("SELECT 1 FROM roadmaps WHERE title='지울 것'").length, 0);
+});
+
+test("졸업생 로드맵은 따로 찾고, 만들어 본 조합은 5명부터 보인다", async () => {
+  const a = client();
+  await a("POST", "/admin/login", { key: "test-key" });
+  const up = await a("POST", "/admin/recommended", { title: "선배", track1: "T01", badge: "졸업생", after: "입사 후기", items: [item] });
+  const only = (await a("GET", "/explore?badge=" + encodeURIComponent("졸업생"))).data.list;
+  assert.deepEqual(only.map((r: { id: string }) => r.id), [up.data.id]);
+  assert.equal((await a("GET", `/explore/${up.data.id}`)).data.after, "입사 후기");
+  for (let i = 0; i < 5; i++) { const c = client(); await c("POST", "/session"); await c("POST", "/roadmaps", { title: "대표", track1: "T03", track2: "T04" }); await c("POST", "/roadmaps", { title: "시도", track1: "T05", track2: i < 4 ? "T06" : "T07" }); }
+  await a("POST", "/count", { name: "트랙 추천" }); await a("POST", "/count", { name: "없는 기능" });
+  const fresh = createApp({ db, adminKey: "k2" });
+  await new Promise<void>((r) => fresh.listen(0, r));
+  try {
+    const url = `http://127.0.0.1:${(fresh.address() as AddressInfo).port}/api`;
+    const cookie = (await fetch(url + "/admin/login", { method: "POST", headers: { "Content-Type": "application/json" }, body: '{"key":"k2"}' })).headers.getSetCookie()[0].split(";")[0];
+    const s = await (await fetch(url + "/admin/stats", { headers: { cookie } })).json() as { tried: { n: number; rep: number | null }[]; events: { name: string }[] };
+    assert.deepEqual(s.tried.map((t) => [t.n, t.rep]), [[5, 5]], "4명이 만든 조합은 숨긴다");
+    assert.ok(s.events.some((e) => e.name === "트랙 추천") && !s.events.some((e) => e.name === "없는 기능"));
+  } finally { fresh.close(); fresh.closeAllConnections(); }
+});
