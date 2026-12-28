@@ -4,6 +4,7 @@ import { SEMS, semName } from "../shared/types.ts";
 import { activities, current, ix, moveItems, patchItem, patchMap, setItems, setNow, toast, track, trackName, useStore } from "./store.ts";
 import { Grade } from "./Board.tsx";
 import { CreditBar } from "./CreditBar.tsx";
+import { NoteButton } from "./Notes.tsx";
 import { Empty, SemSelect, go } from "./ui.tsx";
 
 const norm = (s: string) => s.replace(/\s*\(.*\)$/, "").replace(/\s/g, "");
@@ -36,11 +37,12 @@ export function Term() {
       <div className="cols">
         <section>
           <h2>듣는 과목 <small>{c.credits}/{rules.creditsPerSem}학점</small></h2>
-          {courses.length ? <table className="plain"><thead><tr><th>과목</th><th>학점</th><th>성적</th><th><span className="sr">옮기기</span></th></tr></thead><tbody>{courses.map((i) => {
+          {courses.length ? <div className="fit"><table className="plain courses"><thead><tr><th>과목</th><th>학점</th><th>성적</th><th>배운 것</th><th><span className="sr">옮기기</span></th></tr></thead><tbody>{courses.map((i) => {
             const to = nextOpen(ix, i.code, now);
-            return <tr key={i.id}><td>{i.title}</td><td>{i.credits}</td><td>{i.open ? <button className="link" onClick={() => go("")}>로드맵에서 고르기</button> : <Grade i={i} />}</td>
+            return <tr key={i.id}><td>{i.title}</td><td>{i.credits}<span className="unit">학점</span></td><td>{i.open ? <button className="link" onClick={() => go("")}>로드맵에서 고르기</button> : <Grade i={i} />}</td><td>{!i.open && <NoteButton i={i} />}</td>
               <td>{!i.done && to && <button className="link" onClick={() => moveItems([{ id: i.id, sem: to }], `${i.title}: ${semName(to)}로 보냈어요.`)}>{to}로 미루기</button>}</td></tr>;
-          })}</tbody></table> : <Empty>이번 학기에 담은 과목이 없어요. <a href="#/">로드맵에서 담기</a></Empty>}
+          })}</tbody></table></div> : <Empty>이번 학기에 담은 과목이 없어요. <a href="#/">로드맵에서 담기</a></Empty>}
+          {courses.some((i) => !i.open) && <p className="muted small">과제, 막혔던 점, 시험, 공부 방법을 적어 두면 <a href="#/portfolio?form=notes">면접 노트</a>에 모여요. 지난 학기 과목도 거기에서 적을 수 있어요.</p>}
           <h2>활동 <small>비교과 {c.points}/{rules.pointsPerSem}pt</small></h2>
           {acts.length ? <ul className="todo">{acts.map((i) => <li key={i.id}><label className="pick"><input type="checkbox" checked={!!i.done} onChange={(e) => patchItem(i.id, { done: e.target.checked })} />{i.title}</label>{i.kind === "extra" && <span className="pt-edit"><input type="number" aria-label={`${i.title} 포인트`} min={0} max={300} value={i.points ?? ""} onChange={(e) => patchItem(i.id, { points: Number(e.target.value) || undefined })} />pt</span>}</li>)}</ul> : <Empty>담은 활동이 없어요. 800pt를 8학기로 나누면 한 학기에 100pt예요. <a href="#/">로드맵에서 담기</a></Empty>}
         </section>

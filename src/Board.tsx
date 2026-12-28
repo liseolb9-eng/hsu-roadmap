@@ -1,12 +1,14 @@
 import { useEffect, useMemo, useRef, useState, type DragEvent } from "react";
 import { check, rules, summarize, type Check, type Summary } from "../shared/plan.ts";
 import { SEMS, semName, type Item, type Kind } from "../shared/types.ts";
-import { addItems, canUndo, createMap, current, deleteMap, ix, moveItems, pairName, patchItem, patchMap, removeItem, setCur, setItems, setRep, toast, track, trackName, undo, useStore, type SavedMap } from "./store.ts";
+import { addItems, canUndo, createMap, current, deleteMap, ix, moveItems, noteOf, pairName, patchItem, patchMap, removeItem, setCur, setItems, setRep, toast, track, trackName, undo, useStore, type SavedMap } from "./store.ts";
 import { CreditBar } from "./CreditBar.tsx";
 import { Drawer, type AddTarget } from "./Drawer.tsx";
 import { safeDraft } from "../shared/safe.ts";
 import { Optimize, Verify } from "./Guard.tsx";
 import { Paste } from "./Paste.tsx";
+import { NoteButton } from "./Notes.tsx";
+import { filled } from "../shared/note.ts";
 import { PathPick } from "./Start.tsx";
 import { Down, Menu, Modal, Plus, SemSelect, TYPE_LABEL, TrackSelect, Undo, ZONE_LABEL, go } from "./ui.tsx";
 
@@ -78,7 +80,7 @@ export function Board() {
                 {SEMS.map((x) => {
                   const closed = drag?.kind === "course" && kind === "course" && !ix.isOpen(drag.code, x);
                   return <Cell key={x} sem={x} kind={kind} mob={mob === x} state={!drag ? "" : drag.kind !== kind ? "off" : closed ? "closed" : "ready"} onDrop={() => drop(x)}>
-                    {map.items.filter((i) => i.kind === kind && i.sem === x).sort(order(s)).map((i) => <Card key={i.id} i={i} s={s} marked={mark.includes(i.id)} bad={checks.some((c) => c.level === "error" && c.items?.includes(i.id))} onOpen={() => (i.open ? open(x, "course", i) : setSel(i.id))} />)}
+                    {map.items.filter((i) => i.kind === kind && i.sem === x).sort(order(s)).map((i) => <Card key={i.id} i={i} s={s} marked={mark.includes(i.id)} noted={i.kind === "course" && filled(noteOf(st, i)) > 0} bad={checks.some((c) => c.level === "error" && c.items?.includes(i.id))} onOpen={() => (i.open ? open(x, "course", i) : setSel(i.id))} />)}
                     <button className="add" onClick={() => open(x, kind)} aria-label={`${semName(x)} ${name} 추가`}><Plus /></button>
                   </Cell>;
                 })}
@@ -160,7 +162,7 @@ function Cell({ sem, kind, mob, state, onDrop, children }: { sem: string; kind: 
     onDragOver={(e) => { if (ok()) e.preventDefault(); }} onDrop={(e) => { e.preventDefault(); n.current = 0; setOver(false); if (ok()) onDrop(); }}><div className="cell-in">{children}</div></td>;
 }
 
-function Card({ i, s, onOpen, bad, marked }: { i: Item; s: Summary; onOpen: () => void; bad: boolean; marked: boolean }) {
+function Card({ i, s, onOpen, bad, marked, noted }: { noted: boolean; i: Item; s: Summary; onOpen: () => void; bad: boolean; marked: boolean }) {
   const z = s.zoneOf.get(i.id);
   const cls = i.kind === "course" ? "z-" + (z?.zone ?? "free") : "k-" + i.kind;
   const type = i.kind !== "course" ? "" : z?.zone === "free" || !z?.type ? "자유" : z.type;
@@ -169,7 +171,7 @@ function Card({ i, s, onOpen, bad, marked }: { i: Item; s: Summary; onOpen: () =
       {/* Firefox는 button 안에서 끌기를 시작하지 못해 div로 둔다 */}
       <div className="card-body" role="button" tabIndex={0} onClick={onOpen} onKeyDown={(e) => { if (e.key === "Enter" || e.key === " ") { e.preventDefault(); onOpen(); } }}>
         <span className="card-title">{i.title}</span>
-        <span className="card-meta">{i.kind === "course" ? <><i className="dot" />{type} {i.credits}{i.grade && <b>{i.grade}</b>}</> : i.points ? `${i.points}pt` : ""}</span>
+        <span className="card-meta">{i.kind === "course" ? <><i className="dot" />{type} {i.credits}{i.grade && <b>{i.grade}</b>}{noted && <em>기록</em>}</> : i.points ? `${i.points}pt` : ""}</span>
       </div>
       {!i.open && <input type="checkbox" checked={!!i.done} onChange={(e) => patchItem(i.id, { done: e.target.checked, grade: e.target.checked ? i.grade : undefined })} aria-label={`${i.title} ${i.kind === "course" ? "이수" : "완료"}`} />}
     </div>
@@ -198,6 +200,7 @@ function Detail({ i, s, map, onClose }: { i: Item; s: Summary; map: SavedMap; on
         {i.kind === "course" && <label className="field">인정 영역<select value={i.zone ?? ""} onChange={(e) => patchItem(i.id, { zone: (e.target.value || undefined) as Item["zone"] })}><option value="">자동으로 정하기</option>{(["t1", "t2", "gen", "free"] as const).filter((x) => x !== "t2" || map.track2).map((x) => <option key={x} value={x}>{x === "t1" ? trackName(map.track1) || "1트랙" : x === "t2" ? trackName(map.track2) : ZONE_LABEL[x]}</option>)}</select></label>}
         {z?.type === "선필교" && <label className="field">선택필수교양 영역<select value={i.area ?? ""} onChange={(e) => patchItem(i.id, { area: e.target.value || undefined })}><option value="">모르겠어요</option>{rules.areas.map((a) => <option key={a}>{a}</option>)}</select></label>}
       </div>
+      {i.kind === "course" && !i.open && <div className="note-line"><span><b>이 과목에서 배운 것</b><small>과제, 막혔던 점, 시험을 적어 면접 노트로 모아요.</small></span><NoteButton i={i} /></div>}
       <div className="row"><button className="btn main" onClick={onClose}>확인</button><button className="btn danger-line" onClick={() => { removeItem(i.id); onClose(); }}>로드맵에서 빼기</button></div>
     </Modal>
   );

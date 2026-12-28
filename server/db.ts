@@ -22,6 +22,9 @@ export function openDb(path: string) {
     CREATE INDEX IF NOT EXISTS sessions_user ON sessions(user_id);
     CREATE INDEX IF NOT EXISTS roadmaps_user ON roadmaps(user_id);
     CREATE INDEX IF NOT EXISTS roadmaps_public ON roadmaps(public, badge, imports, updated);
+    CREATE TABLE IF NOT EXISTS notes(
+      user_id TEXT NOT NULL REFERENCES users(id) ON DELETE CASCADE, key TEXT NOT NULL, data TEXT NOT NULL,
+      version INTEGER NOT NULL DEFAULT 1, updated INTEGER NOT NULL, PRIMARY KEY(user_id, key)) WITHOUT ROWID;
     CREATE TABLE IF NOT EXISTS events(day TEXT NOT NULL, name TEXT NOT NULL, count INTEGER NOT NULL, PRIMARY KEY(day, name));
   `);
   const cache = new Map<string, ReturnType<DatabaseSync["prepare"]>>();

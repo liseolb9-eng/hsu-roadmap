@@ -4,6 +4,7 @@ import activitiesJson from "../data/activities.json";
 import interestsJson from "../data/interests.json";
 import { Index } from "../shared/plan.ts";
 import { newId } from "../shared/draft.ts";
+import { emptyNote, mergeNote, noteKey, type Note } from "../shared/note.ts";
 import type { Tags } from "../shared/recommend.ts";
 import { SEMS, type Catalog, type Item, type Roadmap } from "../shared/types.ts";
 
@@ -14,11 +15,12 @@ export const trackName = (id: string) => ix.tracks.get(id)?.name ?? "";
 export const pairName = (r: { track1: string; track2: string }) => [trackName(r.track1), trackName(r.track2)].filter(Boolean).join(" + ") || "트랙 미정";
 
 export interface SavedMap extends Roadmap { version: number; rep: boolean; public: boolean; badge: string }
-interface Me { now: string; record: Item[]; version: number; roadmaps: SavedMap[] }
+export interface SavedNote extends Note { version: number }
+interface Me { tag: string; now: string; record: Item[]; version: number; roadmaps: SavedMap[] }
 export type SaveState = "saved" | "saving" | "offline";
-interface State { phase: "loading" | "new" | "ready" | "down"; now: string; record: Item[]; version: number; maps: SavedMap[]; cur: string; save: SaveState; code: string | null; toast: { text: string; undo?: boolean } | null }
+interface State { tag: string; notes: SavedNote[]; phase: "loading" | "new" | "ready" | "down"; now: string; record: Item[]; version: number; maps: SavedMap[]; cur: string; save: SaveState; code: string | null; toast: { text: string; undo?: boolean } | null }
 
-let state: State = { phase: "loading", now: "1-1", record: [], version: 0, maps: [], cur: "", save: "saved", code: null, toast: null };
+let state: State = { tag: "", notes: [], phase: "loading", now: "1-1", record: [], version: 0, maps: [], cur: "", save: "saved", code: null, toast: null };
 const subs = new Set<() => void>();
 const set = (p: Partial<State>) => { state = { ...state, ...p }; subs.forEach((f) => f()); };
 export const useStore = () => useSyncExternalStore((f) => { subs.add(f); return () => subs.delete(f); }, () => state);
@@ -37,12 +39,12 @@ export function toast(text: string, undo = false) { clearTimeout(toastTimer); se
 
 /* ---------- 저장 ---------- */
 const PENDING = "roadmap.pending", CUR = "roadmap.current";
-const dirty = { me: false, maps: new Set<string>() };
+const dirty = { me: false, maps: new Set<string>(), notes: new Set<string>() };
 let timer = 0, running = false;
 const remember = () => {
   try {
-    if (!dirty.me && !dirty.maps.size) return localStorage.removeItem(PENDING);
-    localStorage.setItem(PENDING, JSON.stringify({ me: dirty.me ? { now: state.now, record: state.record, version: state.version } : null, maps: state.maps.filter((m) => dirty.maps.has(m.id)) }));
+    if (!dirty.me && !dirty.maps.size && !dirty.notes.size) return localStorage.removeItem(PENDING);
+    localStorage.setItem(PENDING, JSON.stringify({ tag: state.tag, notes: state.notes.filter((n) => dirty.notes.has(n.key)), me: dirty.me ? { now: state.now, record: state.record, version: state.version } : null, maps: state.maps.filter((m) => dirty.maps.has(m.id)) }));
   } catch { /* 저장 공간이 없으면 서버 저장만 쓴다 */ }
 };
 const schedule = (ms = 600) => { set({ save: "saving" }); remember(); clearTimeout(timer); timer = window.setTimeout(flush, ms); };
@@ -51,7 +53,7 @@ export async function flush() {
   running = true;
   clearTimeout(timer);
   try {
-    while (dirty.me || dirty.maps.size) {
+    while (dirty.me || dirty.maps.size || dirty.notes.size) {
       if (dirty.me) {
         dirty.me = false;
         try { const { version } = await api<{ version: number }>("PUT", "/me", { now: state.now, record: state.record, version: state.version }); set({ version }); } catch (e) { dirty.me = true; throw e; }
@@ -62,6 +64,7 @@ export async function flush() {
         if (!m) continue;
         try { const { version } = await api<{ version: number }>("PUT", `/roadmaps/${id}`, m); set({ maps: state.maps.map((x) => (x.id === id ? { ...x, version } : x)) }); } catch (e) { dirty.maps.add(id); throw e; }
       }
+      for (const key of [...dirty.notes]) await saveNote(key);
     }
     remember();
     set({ save: "saved" });
@@ -71,24 +74,44 @@ export async function flush() {
     else { remember(); set({ save: "offline" }); timer = window.setTimeout(flush, 5000); }
   } finally { running = false; }
 }
+async function saveNote(key: string) {
+  const n = state.notes.find((x) => x.key === key);
+  dirty.notes.delete(key);
+  if (!n) return;
+  const put = (p: (x: SavedNote) => SavedNote) => set({ notes: state.notes.map((x) => (x.key === key ? p(x) : x)) });
+  try { const { version } = await api<{ version: number }>("PUT", "/notes", { note: n, version: n.version }); put((x) => ({ ...x, version })); }
+  catch (e) {
+    if (e instanceof ApiError && e.status === 400) { toast(e.message); return; }
+    dirty.notes.add(key);
+    if (!(e instanceof ApiError && e.status === 409)) throw e;
+    // 다른 기기에서 먼저 고쳤으면 두 글을 합쳐 다시 저장한다
+    const { notes } = await api<{ notes: SavedNote[] }>("GET", "/notes"), theirs = notes.find((x) => x.key === key);
+    put((x) => (theirs ? { ...mergeNote(x, theirs), version: theirs.version } : { ...x, version: 0 }));
+    toast("다른 기기에서 쓴 내용과 합쳤어요.");
+  }
+}
 window.addEventListener("online", () => { if (state.save === "offline") void flush(); });
-window.addEventListener("beforeunload", (e) => { if (dirty.me || dirty.maps.size) e.preventDefault(); });
+window.addEventListener("beforeunload", (e) => { if (dirty.me || dirty.maps.size || dirty.notes.size) e.preventDefault(); });
 
 function accept(me: Me, extra: Partial<State> = {}) {
   let cur = state.cur;
   try { cur ||= localStorage.getItem(CUR) ?? ""; } catch { /* 무시 */ }
   if (!me.roadmaps.some((m) => m.id === cur)) cur = me.roadmaps[0]?.id ?? "";
   history.length = 0;
-  set({ phase: "ready", now: me.now, record: me.record, version: me.version, maps: me.roadmaps, cur, save: "saved", ...extra });
+  set({ phase: "ready", tag: me.tag, now: me.now, record: me.record, version: me.version, maps: me.roadmaps, cur, save: "saved", ...extra });
 }
 export async function load() {
   try {
-    const me = await api<Me>("GET", "/me");
-    accept(me);
+    const [me, { notes }] = await Promise.all([api<Me>("GET", "/me"), api<{ notes: SavedNote[] }>("GET", "/notes")]);
+    // 아직 저장하지 못한 기록은 서버 내용으로 덮지 않는다
+    accept(me, { notes: [...notes.filter((n) => !dirty.notes.has(n.key)), ...state.notes.filter((n) => dirty.notes.has(n.key))] });
+    if (dirty.notes.size) schedule(0);
     const raw = localStorage.getItem(PENDING);
     if (raw) {
       // 지난번에 저장하지 못한 내용. 그사이 다른 기기에서 바뀌지 않았을 때만 되살린다
-      const p = JSON.parse(raw) as { me: Pick<Me, "now" | "record" | "version"> | null; maps: SavedMap[] };
+      const p = JSON.parse(raw) as { tag?: string; notes?: SavedNote[]; me: Pick<Me, "now" | "record" | "version"> | null; maps: SavedMap[] };
+      if (p.tag !== state.tag) return localStorage.removeItem(PENDING);
+      for (const n of p.notes ?? []) { dirty.notes.add(n.key); set({ notes: [...state.notes.filter((x) => x.key !== n.key), n] }); }
       if (p.me?.version === state.version) { dirty.me = true; set(p.me); }
       for (const m of p.maps) if (state.maps.some((x) => x.id === m.id && x.version === m.version)) { dirty.maps.add(m.id); set({ maps: state.maps.map((x) => (x.id === m.id ? m : x)) }); }
       schedule(0);
@@ -98,13 +121,20 @@ export async function load() {
 export async function ensureSession(now: string) {
   if (state.phase === "ready") return;
   const { code, me } = await api<{ code: string; me: Me }>("POST", "/session", { now });
-  accept(me, { code });
+  accept(me, { code, notes: [] });
 }
-export async function resume(code: string) { const { me } = await api<{ me: Me }>("POST", "/session/resume", { code }); accept(me, { cur: me.roadmaps[0]?.id ?? "" }); }
+export async function resume(code: string) {
+  if (state.phase === "ready") await flush();
+  const { me } = await api<{ me: Me }>("POST", "/session/resume", { code });
+  // 저장하지 못한 채 남은 이전 계정의 내용이 새 계정으로 넘어가지 않게 비운다
+  dirty.me = false; dirty.maps.clear(); dirty.notes.clear(); remember();
+  const { notes } = await api<{ notes: SavedNote[] }>("GET", "/notes");
+  accept(me, { cur: me.roadmaps[0]?.id ?? "", notes });
+}
 export async function newCode() { const { code } = await api<{ code: string }>("POST", "/me/code"); set({ code }); }
 export const hideCode = () => set({ code: null });
-export async function signOut() { await flush(); await api("POST", "/session/end"); localStorage.removeItem(CUR); set({ phase: "new", maps: [], record: [], cur: "" }); }
-export async function removeAccount() { await api("DELETE", "/me"); localStorage.removeItem(CUR); localStorage.removeItem(PENDING); set({ phase: "new", maps: [], record: [], cur: "" }); }
+export async function signOut() { await flush(); await api("POST", "/session/end"); localStorage.removeItem(CUR); set({ phase: "new", maps: [], record: [], notes: [], cur: "" }); }
+export async function removeAccount() { await api("DELETE", "/me"); localStorage.removeItem(CUR); localStorage.removeItem(PENDING); set({ phase: "new", maps: [], record: [], notes: [], cur: "" }); }
 
 /* ---------- 로드맵 보기와 고치기 ---------- */
 // 이수한 항목은 사실이라 모든 로드맵이 함께 쓴다. 계획 항목만 로드맵마다 따로 저장한다
@@ -156,4 +186,14 @@ export async function createMap(m: Partial<Roadmap>) {
 }
 export async function setRep(id: string) { await flush(); await api("POST", `/roadmaps/${id}/rep`); set({ maps: state.maps.map((m) => ({ ...m, rep: m.id === id })) }); toast("대표 로드맵으로 정했어요."); }
 export async function deleteMap(id: string) { await flush(); await api("DELETE", `/roadmaps/${id}`); dirty.maps.delete(id); set({ cur: "" }); await load(); }
+
+/* ---------- 과목 기록 ---------- */
+export const noteOf = (s: State, i: Pick<Item, "code" | "title">) => s.notes.find((n) => n.key === noteKey(i));
+export function patchNote(about: { key: string; title: string; sem: string }, p: Partial<Note>) {
+  const old = state.notes.find((n) => n.key === about.key) ?? { ...emptyNote(about.key, about.title, about.sem), version: 0 };
+  dirty.notes.add(about.key);
+  set({ notes: [...state.notes.filter((n) => n.key !== about.key), { ...old, title: about.title, sem: about.sem, ...p }] });
+  schedule();
+}
+export async function deleteNote(key: string) { await flush(); await api("DELETE", "/notes", { key }); dirty.notes.delete(key); set({ notes: state.notes.filter((n) => n.key !== key) }); }
 export { newId };

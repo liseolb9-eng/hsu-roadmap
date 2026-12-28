@@ -1,4 +1,4 @@
-import { useEffect, useRef, useState, type ReactNode } from "react";
+import { useEffect, useRef, useState, type CSSProperties, type ReactNode } from "react";
 import { SEMS, semName, type CourseType, type Zone } from "../shared/types.ts";
 import { ix } from "./store.ts";
 
@@ -47,6 +47,14 @@ export function TrackSelect({ value, onChange, label, empty = "트랙 고르기"
     </select>
   );
 }
+/** 질문을 하나씩 물을 때 위에 두는 진행선 */
+export const Rail = ({ at, total, name, onBack }: { at: number; total: number; name: string; onBack?: () => void }) => (
+  <div className="rail">
+    <button className="icon" aria-label="이전 질문" disabled={!onBack} onClick={onBack}><Back /></button>
+    <div className="rail-line" aria-hidden="true" style={{ "--p": at / (total - 1) } as CSSProperties}><i /><b /></div>
+    <span className="rail-name" aria-live="polite">{at + 1}/{total} · {name}</span>
+  </div>
+);
 export const Empty = ({ children }: { children: ReactNode }) => <div className="empty">{children}</div>;
 
 const I = ({ d }: { d: string }) => <svg viewBox="0 0 20 20" width="18" height="18" fill="none" stroke="currentColor" strokeWidth="1.8" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true"><path d={d} /></svg>;
