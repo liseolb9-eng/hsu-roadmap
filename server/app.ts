@@ -22,7 +22,7 @@ export const codeHash = (code: string) => sha("code:" + normCode(code));
 interface UserRow { id: string; now: string; record: string; version: number; seen: number }
 interface MapRow { id: string; user_id: string | null; title: string; career: string; track1: string; track2: string; items: string; after: string; goals: string; version: number; rep: number; public: number; badge: string; imports: number; demo: number; created: number; updated: number }
 
-const TYPES: Record<string, string> = { ".html": "text/html; charset=utf-8", ".js": "text/javascript; charset=utf-8", ".css": "text/css; charset=utf-8", ".svg": "image/svg+xml", ".woff2": "font/woff2", ".json": "application/json", ".png": "image/png", ".ico": "image/x-icon" };
+const TYPES: Record<string, string> = { ".html": "text/html; charset=utf-8", ".js": "text/javascript; charset=utf-8", ".css": "text/css; charset=utf-8", ".svg": "image/svg+xml", ".woff2": "font/woff2", ".json": "application/json", ".png": "image/png", ".webp": "image/webp", ".ico": "image/x-icon" };
 
 export function createApp({ db, adminKey, dist, secure = false }: { db: Db; adminKey: string; dist?: string; secure?: boolean }) {
   const files = new Map<string, { body: Buffer; gz?: Buffer; type: string; immutable: boolean }>();
