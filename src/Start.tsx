@@ -21,7 +21,7 @@ export function PathPick({ id, value, onChange }: { id: string; value: string; o
   );
 }
 
-interface Answers { career: string; likes: string[]; detail: string; now: string; takenCodes: string[]; doneActs: string[]; t1: string; t2: string; p1: string; p2: string; later: boolean; focus: CreditFocus; areas: string[] }
+interface Answers { career: string; likes: string[]; detail: string; now: string; takenCodes: string[]; doneActs: string[]; skipGeneralReq: boolean; skipMajorBasic: boolean; t1: string; t2: string; p1: string; p2: string; later: boolean; focus: CreditFocus; areas: string[] }
 type Step = "hello" | "career" | "likes" | "now" | "taken" | "t1" | "p1" | "t2" | "p2" | "balance" | "done";
 const NAME: Record<Step, string> = { hello: "시작", career: "희망 진로", likes: "세부 관심", now: "지금 학기", taken: "들은 수업·활동", t1: "첫 번째 트랙", p1: "목표 진로", t2: "두 번째 트랙", p2: "목표 진로", balance: "남은 21학점", done: "4년 계획" };
 const FOCUS_OPTS: { id: CreditFocus; title: string; desc: string }[] = [
@@ -45,7 +45,7 @@ export function Start() {
   const [first] = useState(!s.maps.length);
   const [a, setA] = useState<Answers>(() => {
     const recCodes = s.record.filter((i) => i.kind === "course" && i.code).map((i) => i.code!);
-    return { career: "", likes: [], detail: "", now: s.phase === "ready" ? s.now : "", takenCodes: recCodes, doneActs: [], t1: "", t2: "", p1: "", p2: "", later: false, focus: "balance", areas: [], ...saved(), ...(q.get("a") ? { t1: q.get("a")!, t2: q.get("b") ?? "", p1: "", p2: "", later: false } : {}) };
+    return { career: "", likes: [], detail: "", now: s.phase === "ready" ? s.now : "", takenCodes: recCodes, doneActs: [], skipGeneralReq: false, skipMajorBasic: false, t1: "", t2: "", p1: "", p2: "", later: false, focus: "balance", areas: [], ...saved(), ...(q.get("a") ? { t1: q.get("a")!, t2: q.get("b") ?? "", p1: "", p2: "", later: false } : {}) };
   });
   const [showAllLikes, setShowAllLikes] = useState(false);
   const steps = stepsOf(a, first), want = steps.indexOf(q.get("s") as Step);
@@ -336,6 +336,18 @@ function TakenStep({ a, setA, head, onNext, onSkip }: { a: Answers; setA: (next:
           ))}
         </div>
       </div>
+      <div className="taken-block cohort-box">
+        <span className="flabel">복학생·이전 학번(2023학번 이전) 안내</span>
+        <p className="muted small">입학년도 이후 1학년 교양필수·전공기초 과목이 바뀌어 이미 들었는데도 다시 추천될 수 있어요. 해당하는 항목을 체크하면 자동 배치에서 빼 드려요.</p>
+        <label className="pick">
+          <input type="checkbox" checked={a.skipGeneralReq} onChange={(e) => setA({ ...a, skipGeneralReq: e.target.checked })} />
+          <span>1학년 <b>교양필수</b>는 구 교육과정으로 이미 끝냈어요 (2024+ 교필 자동 배치 안 함)</span>
+        </label>
+        <label className="pick">
+          <input type="checkbox" checked={a.skipMajorBasic} onChange={(e) => setA({ ...a, skipMajorBasic: e.target.checked })} />
+          <span>1학년 <b>전공기초</b>는 구 교육과정으로 이미 끝냈어요 (전공기초 자동 배치 안 함)</span>
+        </label>
+      </div>
       {hasAny && (feedback.tracks.length > 0 || feedback.activityTips.length > 0) && (
         <div className="feedback-box" role="status">
           <h2>들은 수업·활동으로 본 추천 진로 피드백</h2>
@@ -367,14 +379,14 @@ function TakenStep({ a, setA, head, onNext, onSkip }: { a: Answers; setA: (next:
 function Result({ a, steps, open, head }: { a: Answers; steps: Step[]; open: (s: Step) => void; head: Ref<HTMLHeadingElement> }) {
   const s = useStore();
   const [busy, setBusy] = useState(false);
-  const { t1, t2, p1, p2, now, career, detail, focus, areas, takenCodes, doneActs } = a;
+  const { t1, t2, p1, p2, now, career, detail, focus, areas, takenCodes, doneActs, skipGeneralReq, skipMajorBasic } = a;
   const fullCareer = [career.trim(), detail.trim()].filter(Boolean).join(" · ");
   const syn = comboSynergy(ix.tracks.get(t1), ix.tracks.get(t2));
   const keepItems = useMemo(() => buildPriorItems(now, s.record, takenCodes, doneActs), [now, s.record, takenCodes, doneActs]);
   const feedback = useMemo(() => suggestCareersFromHistory(ix, tags, [...new Set([...s.record.map((i) => i.code).filter((c): c is string => !!c), ...takenCodes])], doneActs), [s.record, takenCodes, doneActs]);
   // 지난 학기 기록이 없으면 1학년부터 권장 과목으로 채워 두고, 성적을 넣은 뒤 다시 맞춘다
-  const guess = now !== "1-1" && !keepItems.some((i) => i.kind === "course");
-  const made = useMemo(() => (t1 ? safeDraft(ix, { track1: t1, track2: t2, career: fullCareer, path1: p1, path2: p2, now: guess ? "1-1" : now, keep: keepItems, focus, areas }) : null), [t1, t2, fullCareer, now, p1, p2, keepItems, focus, areas]);
+  const guess = now !== "1-1" && !keepItems.some((i) => i.kind === "course") && !skipGeneralReq && !skipMajorBasic;
+  const made = useMemo(() => (t1 ? safeDraft(ix, { track1: t1, track2: t2, career: fullCareer, path1: p1, path2: p2, now: guess ? "1-1" : now, keep: keepItems, focus, areas, skipGeneralReq, skipMajorBasic }) : null), [t1, t2, fullCareer, now, p1, p2, keepItems, focus, areas, skipGeneralReq, skipMajorBasic]);
   const items: Item[] = made?.items ?? [];
   const sum = useMemo(() => summarize(ix, { track1: t1, track2: t2, items }), [items]);
   const make = async (blank: boolean) => {
@@ -394,7 +406,12 @@ function Result({ a, steps, open, head }: { a: Answers; steps: Step[]; open: (s:
   ].join(", ");
   const focusLabel = FOCUS_OPTS.find((o) => o.id === focus)?.title ?? "기본 균형";
   const balanceSummary = areas.length ? `${focusLabel} (${areas.join("·")})` : focusLabel;
-  const takenSummary = [takenCodes.length ? `과목 ${takenCodes.length}개` : "", doneActs.length ? `활동 ${doneActs.length}개` : ""].filter(Boolean).join(" · ");
+  const takenSummary = [
+    takenCodes.length ? `과목 ${takenCodes.length}개` : "",
+    doneActs.length ? `활동 ${doneActs.length}개` : "",
+    skipGeneralReq ? "교필 제외" : "",
+    skipMajorBasic ? "전기 제외" : "",
+  ].filter(Boolean).join(" · ");
   const said: Partial<Record<Step, string>> = {
     career: career.trim() || "진로는 아직", likes: likesSummary || "세부 관심은 건너뜀", now: semName(now),
     taken: takenSummary || "이수 체크 건너뜀",

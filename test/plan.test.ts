@@ -6,6 +6,7 @@ import { draft, whatIf } from "../shared/draft.ts";
 import { parsePaste } from "../shared/paste.ts";
 import { comboSynergy, recommend, relevantInterests, suggestCareersFromHistory } from "../shared/recommend.ts";
 import { SEMS, type Item, type Roadmap } from "../shared/types.ts";
+import { verify } from "../shared/verify.ts";
 
 const ix = new Index(JSON.parse(readFileSync(new URL("../data/catalog.json", import.meta.url), "utf8")));
 const tags = JSON.parse(readFileSync(new URL("../data/interests.json", import.meta.url), "utf8"));
@@ -171,4 +172,15 @@ test("이미 들은 수업과 대외활동으로 추천 트랙·진로 피드백
   assert.ok(fb.tracks.some((t) => t.track.id === BIG));
   assert.ok(fb.careerIdeas.length >= 1);
   assert.equal(fb.activityTips.length, 2);
+});
+
+test("복학생·이전 학번 옵션으로 1학년 교필·전기 자동 배치를 건너뛰고 확인 필요로 표시한다", () => {
+  const items = draft(ix, { track1: BIG, track2: WEB, career: "데이터 분석가", now: "3-1", skipGeneralReq: true, skipMajorBasic: true });
+  const allReq = new Set(["GEN0924", "GEN1041", "GEN0925", "GEN0926", "REQ0311", "REQ0312", "REQ0313", "REQ0421", "REQ0422", "REQ0423"]);
+  assert.equal(items.some((i) => i.code && allReq.has(i.code)), false);
+  const basicCodes = new Set([...ix.tracks.get(BIG)!.courses, ...ix.tracks.get(WEB)!.courses].filter((o) => o.type === "전기").map((o) => o.code));
+  assert.equal(items.some((i) => i.code && basicCodes.has(i.code)), false);
+  const checked = verify(ix.catalog, { track1: BIG, track2: WEB, items }, {}, undefined, { skipGeneralReq: true, skipMajorBasic: true });
+  assert.equal(checked.find((r) => r.id === "general")?.status, "ask");
+  assert.equal(checked.find((r) => r.id === "major전기")?.status, "ask");
 });

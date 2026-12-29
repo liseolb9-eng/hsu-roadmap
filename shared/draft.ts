@@ -2,12 +2,12 @@ import { Index, isDeep, majorNeed, rules, step, summarize } from "./plan.ts";
 import { SEMS, type CourseType, type Item, type Offer, type Roadmap, type Track } from "./types.ts";
 
 export type CreditFocus = "major" | "general" | "md" | "balance";
-export interface DraftInput { track1: string; track2: string; career: string; now: string; path1?: string; path2?: string; keep?: Item[]; focus?: CreditFocus; areas?: string[] }
+export interface DraftInput { track1: string; track2: string; career: string; now: string; path1?: string; path2?: string; keep?: Item[]; focus?: CreditFocus; areas?: string[]; skipGeneralReq?: boolean; skipMajorBasic?: boolean }
 let seq = 0;
 export const newId = () => (globalThis.crypto?.randomUUID?.().slice(0, 8) ?? Date.now().toString(36)) + (seq++).toString(36);
 
 /** 한 트랙에서 들을 과목을 고른다: 전공기초 → 전공필수 → 진로 핵심 모듈 → 보완 모듈 → 나머지 */
-export function pickCourses(ix: Index, t: Track, need: Record<string, number>, career: string, pathName: string | undefined, taken: Set<string>): Offer[] {
+export function pickCourses(ix: Index, t: Track, need: Record<string, number>, career: string, pathName: string | undefined, taken: Set<string>, skipBasic = false): Offer[] {
   const path = t.paths.find((p) => p.career === pathName);
   const inMods = (ids: string[]) => new Set(t.modules.filter((m) => ids.includes(m.id)).flatMap((m) => m.courses));
   const core = inMods(path?.core ?? []), plus = inMods(path?.plus ?? []);
@@ -21,8 +21,9 @@ export function pickCourses(ix: Index, t: Track, need: Record<string, number>, c
   for (const o of t.courses) if (taken.has(o.code)) { has.add(o.code); sum += cr(o); got[o.type] += cr(o); }
   const add = (o: Offer) => {
     if (has.has(o.code) || sum + cr(o) > total) return;
+    if (skipBasic && o.type === "전기") return;
     // 필수 학점 몫을 남겨 둔다
-    const reserve = (["전기", "전필"] as CourseType[]).reduce((a, ty) => a + Math.max(0, need[ty] - got[ty] - (o.type === ty ? cr(o) : 0)), 0);
+    const reserve = (["전기", "전필"] as CourseType[]).reduce((a, ty) => a + (skipBasic && ty === "전기" ? 0 : Math.max(0, need[ty] - got[ty] - (o.type === ty ? cr(o) : 0))), 0);
     if (sum + cr(o) + reserve > total) return;
     picked.push(o); has.add(o.code); sum += cr(o); got[o.type] += cr(o);
   };
@@ -85,9 +86,11 @@ export function draft(ix: Index, d: DraftInput): Item[] {
     return true;
   };
   const queue: { code: string; slots: string[] }[] = [];
-  for (const [, codes] of rules.requiredGeneral as [string, string[]][]) {
-    const code = codes[0];
-    if (!codes.some((c) => taken.has(c)) && ix.general.has(code)) queue.push({ code, slots: ix.general.get(code)!.slots });
+  if (!d.skipGeneralReq) {
+    for (const [, codes] of rules.requiredGeneral as [string, string[]][]) {
+      const code = codes[0];
+      if (!codes.some((c) => taken.has(c)) && ix.general.has(code)) queue.push({ code, slots: ix.general.get(code)!.slots });
+    }
   }
   const majors: { code: string; slots: string[] }[] = [];
   const all = new Set(taken);
@@ -97,7 +100,7 @@ export function draft(ix: Index, d: DraftInput): Item[] {
     if (!t) continue;
     // 두 트랙에 모두 있는 과목은 한 번만 인정되므로, 앞 트랙이 가져간 과목은 뒤 트랙에서 빼고 고른다
     const own = { ...t, courses: t.courses.filter((o) => !all.has(o.code) || taken.has(o.code)) };
-    const got = pickCourses(ix, own, isDeep(ix, d) ? majorNeed(ix, d) : rules.track, d.career, path, id === d.track1 ? taken : new Set([...taken].filter((c) => !ix.offer(d.track1, c))));
+    const got = pickCourses(ix, own, isDeep(ix, d) ? majorNeed(ix, d) : rules.track, d.career, path, id === d.track1 ? taken : new Set([...taken].filter((c) => !ix.offer(d.track1, c))), !!d.skipMajorBasic);
     got.forEach((o) => { all.add(o.code); majors.push({ code: o.code, slots: o.slots }); });
   }
   const stepOf = (c: string) => step(ix.course(c).name)?.[1] ?? 0;

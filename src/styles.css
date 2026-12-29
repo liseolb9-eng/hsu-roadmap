@@ -292,6 +292,7 @@ input.ask-input[aria-label]{min-height:64px;font-size:19px;padding:14px 20px;bac
 .feedback-box h2{font-size:15px;color:#0f6b52}
 .fb-list{display:grid;gap:6px;font-size:14px}
 .fb-tips{display:grid;gap:4px;font-size:13.5px;color:var(--ink2);list-style:disc;padding-left:18px}
+.cohort-box{padding:12px 14px;border:1px solid var(--line);border-radius:10px;background:var(--soft)}
 .area textarea{field-sizing:content;max-height:60vh;padding:12px 14px}.area small{font-size:13px}
 .blocks{display:grid;gap:16px;justify-items:start}.block{border:1px solid var(--line);border-radius:14px;padding:18px;display:grid;gap:16px;width:100%;min-width:0;justify-items:stretch;animation:enter .4s var(--ease) backwards}.block>.link{justify-self:start;color:var(--bad)}
 .note-page{max-width:820px}.note-page .back{margin:0}

@@ -13,7 +13,8 @@ const [GRAD, MAJOR, GENERAL] = rules.sources as [string, string][];
 const LAST: Record<string, number> = { "Ⅰ": 1, "Ⅱ": 2, "Ⅲ": 3, "1": 1, "2": 2, "3": 3 };
 const names = (l: string[]) => [...new Set(l)].slice(0, 3).join(", ") + (new Set(l).size > 3 ? ` 외 ${new Set(l).size - 3}개` : "");
 
-export function verify(cat: Catalog, r: Plan, caps: Record<string, number> = {}, today = Date.now()): Rule[] {
+export interface VerifyOpts { skipGeneralReq?: boolean; skipMajorBasic?: boolean }
+export function verify(cat: Catalog, r: Plan, caps: Record<string, number> = {}, today = Date.now(), opts: VerifyOpts = {}): Rule[] {
   const out: Rule[] = [];
   const rule = (id: string, name: string, bad: string[], good: string, source?: [string, string], hard = false) => out.push({ id, name, status: bad.length ? "fail" : "pass", detail: bad.length ? names(bad) : good, source, hard });
   const t1 = cat.tracks.find((t) => t.id === r.track1), t2 = cat.tracks.find((t) => t.id === r.track2);
@@ -49,6 +50,10 @@ export function verify(cat: Catalog, r: Plan, caps: Record<string, number> = {},
     const deep = !t2 && !t1.name.endsWith("트랙");
     const need = (deep ? (t1.college === "CRE" ? rules.deep.CRE : rules.deep.default) : rules.track) as Record<string, number>;
     for (const [ty, label] of [["전기", "전공기초"], ["전필", "전공필수"], ["", "전공 합계"]] as const) {
+      if (ty === "전기" && opts.skipMajorBasic) {
+        out.push({ id: "major전기", name: "전공기초 학점을 채우나", status: "ask", detail: "구 교육과정(이전 학번) 이수·면제로 자동 배치를 건너뛰었어요. 종합정보시스템 가사정표에서 본인 학번 기준 전공기초를 확인하세요.", source: MAJOR });
+        continue;
+      }
       const fit = (t: typeof t1 | undefined, i: Item) => { const o = i.code ? t?.courses.find((c) => c.code === i.code) : undefined; return !!o && (!ty || o.type === ty); };
       const want = ty ? need[ty] : Object.values(need).reduce((a, b) => a + b, 0);
       const manual = (z: string) => (ty ? 0 : sum(valid.filter((i) => i.zone === z && !fit(z === "t1" ? t1 : t2, i))));
@@ -62,7 +67,11 @@ export function verify(cat: Catalog, r: Plan, caps: Record<string, number> = {},
     }
   } else out.push({ id: "major", name: "전공 학점을 채우나", status: "ask", detail: t1 ? "학교 홈페이지에 과목표가 없는 트랙이 있어 확인하지 못했어요. 학과에 물어보세요." : "트랙을 고르면 확인할 수 있어요.", source: MAJOR });
 
-  rule("general", "교양필수를 모두 넣었나", (rules.requiredGeneral as [string, string[]][]).filter(([, codes]) => !codes.some((c) => uniq.has(c))).map(([n]) => n), "교양필수 5개 영역이 모두 있어요.", GENERAL);
+  if (opts.skipGeneralReq) {
+    out.push({ id: "general", name: "교양필수를 모두 넣었나", status: "ask", detail: "구 교육과정(이전 학번) 이수·면제로 2024학번 이후 교필 자동 배치를 건너뛰었어요. 종합정보시스템 가사정표에서 본인 학번 기준 교필을 확인하세요.", source: GENERAL });
+  } else {
+    rule("general", "교양필수를 모두 넣었나", (rules.requiredGeneral as [string, string[]][]).filter(([, codes]) => !codes.some((c) => uniq.has(c))).map(([n]) => n), "교양필수 5개 영역이 모두 있어요.", GENERAL);
+  }
 
   // 앱이 스스로 확인할 수 없는 것은 통과로 꾸미지 않고 따로 알린다
   const ask = (id: string, name: string, detail: string, source?: [string, string]) => out.push({ id, name, status: "ask", detail, source });
@@ -78,7 +87,7 @@ export function verify(cat: Catalog, r: Plan, caps: Record<string, number> = {},
 }
 
 /** 자동으로 만든 결과를 적용해도 되는지 판단한다. 이수 기록을 건드렸거나 원래 없던 오류가 생겼으면 막는다 */
-export function guard(cat: Catalog, before: Plan, after: Plan, o: { caps?: Record<string, number>; sameCourses?: boolean } = {}): { ok: boolean; rules: Rule[]; blocked: string[] } {
+export function guard(cat: Catalog, before: Plan, after: Plan, o: { caps?: Record<string, number>; sameCourses?: boolean; skipGeneralReq?: boolean; skipMajorBasic?: boolean } = {}): { ok: boolean; rules: Rule[]; blocked: string[] } {
   const sign = (l: Item[]) => JSON.stringify(l.map((i) => [i.id, i.kind, i.code ?? "", i.title, i.credits, i.sem, i.grade ?? "", i.points ?? 0]).sort((a, b) => String(a[0]).localeCompare(String(b[0]))));
   const kept = sign(before.items.filter((i) => i.done || i.kind !== "course")) === sign(after.items.filter((i) => i.done || i.kind !== "course"));
   const list: Rule[] = [{ id: "record", name: "이수 기록과 활동을 그대로 두었나", status: kept ? "pass" : "fail", detail: kept ? "이수한 과목, 성적, 비교과와 활동이 바뀌지 않았어요." : "이수 기록이 바뀌었어요.", hard: true }];
@@ -87,8 +96,9 @@ export function guard(cat: Catalog, before: Plan, after: Plan, o: { caps?: Recor
     const same = ids(before.items) === ids(after.items);
     list.push({ id: "same", name: "담은 과목이 그대로인가", status: same ? "pass" : "fail", detail: same ? "빠지거나 늘어난 과목 없이 학기만 바뀌었어요." : "과목이 빠지거나 늘었어요.", hard: true });
   }
-  const old = new Set(verify(cat, before).filter((r) => r.status === "fail").map((r) => r.id));
-  const now = verify(cat, after, o.caps);
+  const vOpts = { skipGeneralReq: o.skipGeneralReq, skipMajorBasic: o.skipMajorBasic };
+  const old = new Set(verify(cat, before, {}, undefined, vOpts).filter((r) => r.status === "fail").map((r) => r.id));
+  const now = verify(cat, after, o.caps, undefined, vOpts);
   const blocked = [...list, ...now].filter((r) => r.status === "fail" && r.hard && !(old.has(r.id) && r.id !== "cap")).map((r) => r.name);
   return { ok: !blocked.length, rules: [...list, ...now], blocked };
 }
