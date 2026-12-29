@@ -1,11 +1,66 @@
 import type { Index } from "./plan.ts";
 import { GRADES } from "./plan.ts";
-import { SEMS } from "./types.ts";
+import { SEMS, type Zone } from "./types.ts";
 
-export interface PasteRow { code?: string; title: string; credits: number; grade?: string; sem: string; line: string }
+export interface PasteRow { code?: string; title: string; credits: number; grade?: string; sem: string; line: string; category?: string; zone?: Zone }
 const norm = (s: string) => s.replace(/[\s·・\-_/()（）&,.:]/g, "").toLowerCase();
 
-/** 종합정보시스템 성적 화면을 복사해 붙인 글에서 과목을 찾는다. 서버로 보내지 않고 브라우저 안에서만 처리한다 */
+const CAT_RE = /^(교필|선필교|일교|전기|전필|전선|일선|교선|융선)$/;
+const CODE_RE = /\b([A-Z][A-Z0-9]{1,3}\d{4})\b/;
+const HEADER_RE = /(20\d\d)\s*(?:학년도|년도|년|[-./])?\s*[-./]?\s*(?:제\s*)?([12])\s*(?:학기|$|\s)/;
+const SUMMARY_RE = /^(구분|교과명|신청학점|취득학점|평점총계|평균평점|백분위|학기별|누계)\b/;
+
+/** OCR이 숫자 0을 알파벳 O로 잘못 읽은 성적을 보정한다 */
+function fixGrade(raw?: string): string | undefined {
+  if (!raw) return undefined;
+  const g = raw.trim().toUpperCase().replace(/^([ABCD])O$/, "$10");
+  return g in GRADES || g === "P" ? g : undefined;
+}
+
+function zoneOfCategory(cat?: string): Zone | undefined {
+  if (!cat) return undefined;
+  if (cat === "교필" || cat === "선필교" || cat === "일교" || cat === "교선") return "gen";
+  if (cat === "일선") return "free";
+  return undefined;
+}
+
+/**
+ * 종합정보시스템 성적 화면의 한 줄(탭 구분 복사 또는 OCR 공백 구분)에서 구조화된 정보를 읽는다.
+ * 예: `전필\t지능형 임베디드 시스템\tY030017\t3\tA0`
+ */
+function parseStructuredLine(line: string): { category?: string; title: string; code: string; credits: number; grade?: string } | null {
+  const cols = line.split(/\t+/).map((x) => x.trim()).filter(Boolean);
+  if (cols.length >= 4) {
+    const codeIdx = cols.findIndex((c) => CODE_RE.test(c.toUpperCase()));
+    if (codeIdx >= 1) {
+      const code = CODE_RE.exec(cols[codeIdx].toUpperCase())![1];
+      const cat = CAT_RE.test(cols[0]) ? cols[0] : undefined;
+      const title = cols.slice(cat ? 1 : 0, codeIdx).join(" ").trim();
+      const crNum = Number(cols[codeIdx + 1]);
+      const grade = fixGrade(cols[codeIdx + 2]);
+      if (title && Number.isFinite(crNum) && crNum > 0 && crNum <= 12) {
+        return { category: cat, title, code, credits: crNum, grade };
+      }
+    }
+  }
+  // 공백 구분(OCR 결과 등): [구분] 과목명 교과코드 학점 성적
+  const m = /^(?:(교필|선필교|일교|전기|전필|전선|일선|교선|융선)\s+)?(.+?)\s+([A-Z][A-Z0-9]{1,3}\d{4})\s+(\d{1,2})\s+(A\+|A[0O]|B\+|B[0O]|C\+|C[0O]|D\+|D[0O]|F|P)\b/i.exec(line);
+  if (m) {
+    const credits = Number(m[4]);
+    if (credits > 0 && credits <= 12) {
+      return {
+        category: m[1] || undefined,
+        title: m[2].trim(),
+        code: m[3].toUpperCase(),
+        credits,
+        grade: fixGrade(m[5]),
+      };
+    }
+  }
+  return null;
+}
+
+/** 종합정보시스템 성적 화면을 복사해 붙인 글(또는 OCR 텍스트)에서 과목을 찾는다. 서버로 보내지 않고 브라우저 안에서만 처리한다 */
 export function parsePaste(ix: Index, text: string, tracks: string[], startSem = "1-1"): { rows: PasteRow[]; missed: string[] } {
   const mine = new Set(tracks.flatMap((t) => ix.tracks.get(t)?.courses.map((c) => c.code) ?? []));
   const byName = new Map<string, string>();
@@ -19,27 +74,74 @@ export function parsePaste(ix: Index, text: string, tracks: string[], startSem =
   const terms: string[] = [];
   let term = "";
   const found: (PasteRow & { term: string })[] = [];
+
   for (const raw of text.split(/\r?\n/)) {
     const line = raw.trim();
-    if (!line) continue;
-    const h = /(20\d\d)\s*(?:학년도|년도|년|[-./])?\s*[-./]?\s*(?:제\s*)?([12])\s*(?:학기|$|\s)/.exec(line);
-    if (h) { term = `${h[1]}-${h[2]}`; if (!terms.includes(term)) terms.push(term); }
-    const code = (line.toUpperCase().match(/\b[A-Z][A-Z0-9]{1,3}\d{4}\b/g) ?? []).find((c) => ix.course(c));
-    const flat = norm(line);
-    const hit = code ?? byName.get(names.find((n) => n.length >= 3 && flat.includes(n)) ?? "");
-    // 과목명 뒤쪽의 성적만 읽는다(과목명에 든 A, B를 성적으로 보지 않게)
-    const g = /(?:^|[\s\t|,])(A\+|A0|B\+|B0|C\+|C0|D\+|D0|F|P)(?=$|[\s\t|,])/i.exec(line.toUpperCase());
-    const grade = g ? g[1] : undefined;
-    if (!hit) {
-      if (!h && (grade || /[A-Z]{2,4}\d{4}/.test(line))) missed.push(line);
+    if (!line || SUMMARY_RE.test(line) || /^[\d.]+$/.test(line)) continue;
+    const h = HEADER_RE.exec(line);
+    if (h) {
+      term = `${h[1]}-${h[2]}`;
+      if (!terms.includes(term)) terms.push(term);
       continue;
     }
-    const c = ix.course(hit);
-    if (found.some((f) => f.code === hit && f.term === term)) continue;
-    found.push({ code: hit, title: c.name, credits: c.credits, grade: grade && (grade in GRADES || grade === "P") ? grade : undefined, sem: startSem, line, term });
+
+    const structured = parseStructuredLine(line);
+    const rawCode = structured?.code ?? (line.toUpperCase().match(/\b[A-Z][A-Z0-9]{1,3}\d{4}\b/g) ?? [])[0];
+    const catalogCode = rawCode && ix.course(rawCode) ? rawCode : undefined;
+    const flat = norm(line);
+    const nameMatch = byName.get(names.find((n) => n.length >= 3 && flat.includes(n)) ?? "");
+    const hit = catalogCode ?? nameMatch;
+    const gMatch = /(?:^|[\s\t|,])(A\+|A[0O]|B\+|B[0O]|C\+|C[0O]|D\+|D[0O]|F|P)(?=$|[\s\t|,])/i.exec(line.toUpperCase());
+    const grade = structured?.grade ?? fixGrade(gMatch?.[1]);
+
+    if (hit) {
+      const c = ix.course(hit);
+      const keyTerm = term || "__HEAD__";
+      if (found.some((f) => f.code === hit && f.term === keyTerm)) continue;
+      found.push({
+        code: hit,
+        title: c.name,
+        credits: c.credits,
+        grade,
+        sem: startSem,
+        line,
+        term: keyTerm,
+        category: structured?.category,
+        zone: zoneOfCategory(structured?.category),
+      });
+      continue;
+    }
+
+    // 카탈로그에 없는 구 교육과정·교양 과목이라도 종정시 구조(과목명·코드·학점)가 명확하면 살린다
+    if (structured) {
+      const keyTerm = term || "__HEAD__";
+      if (found.some((f) => f.code === structured.code && f.term === keyTerm)) continue;
+      found.push({
+        code: structured.code,
+        title: structured.title,
+        credits: structured.credits,
+        grade: structured.grade,
+        sem: startSem,
+        line,
+        term: keyTerm,
+        category: structured.category,
+        zone: zoneOfCategory(structured.category),
+      });
+      continue;
+    }
+
+    if (grade || /[A-Z]{2,4}\d{4}/.test(line)) missed.push(line);
   }
+
+  // 맨 앞 학기 헤더가 잘려서 붙여넣어진 경우(예: 2025-2 헤더 누락), 가장 늦은 학기 뒤로 놓는다
+  const hasHead = found.some((f) => f.term === "__HEAD__");
   terms.sort();
+  if (hasHead) terms.push("__HEAD__");
+
   const base = Math.max(0, SEMS.indexOf(startSem));
-  for (const { term: t, ...r } of found) rows.push({ ...r, sem: SEMS[Math.min(7, base + Math.max(0, terms.indexOf(t)))] });
+  for (const { term: t, ...r } of found) {
+    const idx = Math.max(0, terms.indexOf(t));
+    rows.push({ ...r, sem: SEMS[Math.min(7, base + idx)] });
+  }
   return { rows, missed };
 }

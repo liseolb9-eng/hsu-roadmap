@@ -184,3 +184,35 @@ test("복학생·이전 학번 옵션으로 1학년 교필·전기 자동 배치
   assert.equal(checked.find((r) => r.id === "general")?.status, "ask");
   assert.equal(checked.find((r) => r.id === "major전기")?.status, "ask");
 });
+
+test("종정시 실제 성적표(역순·헤더 공백·카탈로그 외 과목·OCR 오타)를 모두 읽는다", () => {
+  const sample = `18
+취득학점
+18
+평균평점
+4
+구분	교과명	교과코드	학점	성적
+전필	지능형 임베디드 시스템	Y030017	3	AO
+전선	상상설계 진로1	M111005	3	P
+2025 학년도 1 학기
+신청학점
+21
+구분	교과명	교과코드	학점	성적
+선필교	생활속의 빅데이터	GEN0726	3	A0
+전필	인공지능 수학	Y030004	3	A+
+2022 학년도 1 학기
+구분	교과명	교과코드	학점	성적
+교필	문제해결을 위한 코딩 첫 걸음	REQ0018	2	A+
+전기	Python for AI	Y030001	3	A+
+일선	지식재산입문	GEN0793	3	C+`;
+  const res = parsePaste(ix, sample, [], "1-1");
+  assert.equal(res.missed.length, 0);
+  assert.equal(res.rows.length, 7);
+  // 맨 앞 헤더가 잘린 과목은 가장 늦은 학기(1-1, 1-2 뒤인 2-1)로 배치
+  assert.equal(res.rows.find((r) => r.code === "Y030017")?.grade, "A0");
+  assert.equal(res.rows.find((r) => r.code === "Y030017")?.sem, "2-1");
+  assert.equal(res.rows.find((r) => r.code === "M111005")?.grade, "P");
+  assert.equal(res.rows.find((r) => r.code === "REQ0018")?.zone, "gen");
+  assert.equal(res.rows.find((r) => r.code === "GEN0793")?.zone, "free");
+  assert.equal(res.rows.find((r) => r.code === "Y030001")?.sem, "1-1");
+});

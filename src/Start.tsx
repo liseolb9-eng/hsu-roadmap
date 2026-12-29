@@ -1,6 +1,7 @@
 import { useEffect, useMemo, useRef, useState, type CSSProperties, type ReactNode, type Ref } from "react";
 import { isDept, rules, summarize } from "../shared/plan.ts";
 import { parsePaste } from "../shared/paste.ts";
+import { readTranscriptImage } from "./ocr.ts";
 import type { CreditFocus } from "../shared/draft.ts";
 import { TRIALS, comboSynergy, recommend, relevantInterests, stability, suggestCareersFromHistory, type Match } from "../shared/recommend.ts";
 import { SEMS, semName, type Item } from "../shared/types.ts";
@@ -259,6 +260,7 @@ function TakenStep({ a, setA, head, onNext, onSkip }: { a: Answers; setA: (next:
   const [q, setQ] = useState("");
   const [showPaste, setShowPaste] = useState(false);
   const [pasteText, setPasteText] = useState("");
+  const [ocrState, setOcrState] = useState<{ pct: number; label: string } | null>(null);
   const allCourses = useMemo(() => Object.entries(ix.catalog.courses).map(([code, c]) => ({ code, name: c.name, credits: c.credits })), []);
   const hits = useMemo(() => {
     const t = q.trim().toLowerCase();
@@ -274,14 +276,29 @@ function TakenStep({ a, setA, head, onNext, onSkip }: { a: Answers; setA: (next:
     const has = a.doneActs.includes(act);
     setA({ ...a, doneActs: has ? a.doneActs.filter((x) => x !== act) : [...a.doneActs, act] });
   };
-  const readPaste = () => {
-    const res = parsePaste(ix, pasteText, [], "1-1");
+  const applyPasteText = (src: string) => {
+    const res = parsePaste(ix, src, [], "1-1");
     const found = res.rows.map((r) => r.code).filter((c): c is string => !!c);
     if (!found.length) { toast("과목을 찾지 못했어요. 과목 이름이나 코드가 들어 있는지 확인해 주세요."); return; }
     setA({ ...a, takenCodes: [...new Set([...a.takenCodes, ...found])] });
     setPasteText("");
     setShowPaste(false);
     toast(`${found.length}과목을 체크했어요.`);
+  };
+  const readPaste = () => applyPasteText(pasteText);
+  const onPasteImage = async (file?: File) => {
+    if (!file) return;
+    setOcrState({ pct: 5, label: "문자 인식 준비 중…" });
+    try {
+      const extracted = await readTranscriptImage(file, (pct, label) => setOcrState({ pct, label }));
+      setPasteText(extracted);
+      if (extracted.trim()) applyPasteText(extracted);
+      else toast("이미지에서 글자를 찾지 못했어요.");
+    } catch (e) {
+      toast((e as Error).message || "이미지를 읽지 못했어요.");
+    } finally {
+      setOcrState(null);
+    }
   };
   const hasAny = a.takenCodes.length > 0 || a.doneActs.length > 0;
   return (
@@ -295,8 +312,15 @@ function TakenStep({ a, setA, head, onNext, onSkip }: { a: Answers; setA: (next:
         </div>
         {showPaste ? (
           <div className="paste-mini">
-            <textarea rows={4} value={pasteText} onChange={(e) => setPasteText(e.target.value)} placeholder={"종합정보시스템 성적표를 복사해 붙여 넣으세요.\n예: 자료구조 전필 3 A+"} />
-            <div className="row"><button type="button" className="btn small main" disabled={!pasteText.trim()} onClick={readPaste}>과목 찾기</button></div>
+            <div className="ocr-row">
+              <label className="btn small">
+                이미지(스크린샷)에서 읽기
+                <input type="file" accept="image/*" hidden disabled={!!ocrState} onChange={(e) => { void onPasteImage(e.target.files?.[0]); e.target.value = ""; }} />
+              </label>
+              {ocrState && <span className="muted small">{ocrState.label} ({ocrState.pct}%)</span>}
+            </div>
+            <textarea rows={4} value={pasteText} onChange={(e) => setPasteText(e.target.value)} placeholder={"종합정보시스템 성적표를 복사해 붙여 넣으세요.\n예: 전필\t인공지능 수학\tY030004\t3\tA+"} />
+            <div className="row"><button type="button" className="btn small main" disabled={!pasteText.trim() || !!ocrState} onClick={readPaste}>과목 찾기</button></div>
           </div>
         ) : (
           <>
