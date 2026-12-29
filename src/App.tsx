@@ -27,7 +27,7 @@ export function App() {
   return (
     <>
       <header className="top">
-        <a className="logo" href="#/"><img src="/icon.svg" alt="" width="26" height="26" />진로로드맵</a>
+        <a className="logo" href="#/"><span className="hsu" role="img" aria-label="한성대학교" /><b>진로로드맵</b></a>
         <nav aria-label="주 메뉴">{NAV.map(([p, n]) => <a key={p} href={"#/" + p} aria-current={page === p ? "page" : undefined}>{n}</a>)}</nav>
         {ready ? (
           <div className="top-end">

@@ -13,6 +13,7 @@ import { safeDraft } from "../shared/safe.ts";
 import { canFirst, unitOf } from "../shared/trackrules.ts";
 import { UnitSelect } from "./Weave.tsx";
 import { Rail, go, useRoute } from "./ui.tsx";
+import { Trail } from "./Trail.tsx";
 
 export function PathPick({ id, value, onChange }: { id: string; value: string; onChange: (v: string) => void }) {
   const t = ix.tracks.get(id);
@@ -190,13 +191,16 @@ function Hello({ head, onStart }: { head: Ref<HTMLHeadingElement>; onStart: () =
   const items = useMemo(() => safeDraft(ix, { track1: t1, track2: t2, career: "", now: "1-1", path1: "", path2: "", keep: [] }).items.filter((i) => i.kind === "course" && !i.open), []);
   return (
     <section className="ask hello">
+      <div className="hello-hero"><div className="hello-in"><div className="hello-say">
       <h1 ref={head} tabIndex={-1}><span>몇 가지만 답하면</span><span>4년 계획이 나와요<i className="period" /></span></h1>
       <p className="lead">한성대 교육과정에서 실제로 열리는 학기에 맞춰 졸업까지 들을 과목을 놓아 드려요.</p>
       <div className="ask-foot"><button className="btn main big" onClick={onStart}>시작하기</button></div>
       <p className="muted small">이름과 학번을 받지 않아요. 로그인 없이 바로 시작하고, 나중에 이어하기 코드로 다시 열 수 있어요.</p>
+      </div><Trail now="1-1" goal="졸업" /></div></div>
       <figure className="peek"><figcaption>예시 · {trackName(t1)} + {trackName(t2)}</figcaption>
         <div>{SEMS.map((x, i) => { const l = items.filter((c) => c.sem === x); return <section key={x} style={nth(i)}><h2>{semName(x)}</h2>{l.slice(0, 2).map((c) => <p key={c.id}>{c.title}</p>)}{l.length > 2 && <small>외 {l.length - 2}과목</small>}</section>; })}</div>
       </figure>
+      <div className="hello-photo" role="img" aria-label="해 질 무렵의 한성대학교와 한양도성 성곽길" />
     </section>
   );
 }
@@ -500,6 +504,7 @@ function Result({ a, steps, open, head }: { a: Answers; steps: Step[]; open: (s:
         </p>
       )}
       <div className="said"><span className="muted small">내 답 · 누르면 바꿀 수 있어요</span><div className="opts wrap">{steps.filter((x) => said[x]).map((x, i) => <button key={x} className="opt-chip" style={nth(i)} onClick={() => open(x)} aria-label={`${NAME[x]}: ${said[x]}. 바꾸기`}>{said[x]}</button>)}</div></div>
+      {made?.ok && <div className="result-trail"><Trail now={now} goal={career.trim() || "졸업"} /></div>}
       {syn && <p className="note syn-box"><b>{syn.kind}</b> · {trackName(t1)} + {trackName(t2)} — {syn.note}</p>}
       {(feedback.tracks.length > 0 || feedback.activityTips.length > 0) && (
         <div className="feedback-box">

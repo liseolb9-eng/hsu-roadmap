@@ -349,3 +349,4 @@ input.ask-input[aria-label]{min-height:64px;font-size:19px;padding:14px 20px;bac
 .bridge{display:grid;grid-template-columns:1fr 1.2fr 1fr;gap:12px}.bridge>div{border-radius:10px;background:var(--soft);padding:12px 14px;font-size:14px}.bridge .mid{background:var(--t1s)}.jobs li{display:grid;grid-template-columns:90px 1fr;gap:10px;padding:7px 0;border-top:1px solid var(--line);font-size:14px}
 .unit-pick{max-width:340px}
 @media screen and (max-width:760px){.wbox{padding:16px 14px}.bridge{grid-template-columns:1fr}.swap li{grid-template-columns:1fr auto}.swap .to{grid-column:1/-1}}
+.pt-edit{white-space:nowrap;flex:none}
