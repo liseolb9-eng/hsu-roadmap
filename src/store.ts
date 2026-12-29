@@ -180,6 +180,21 @@ export function setCur(cur: string) { try { localStorage.setItem(CUR, cur); } ca
 export async function createMap(m: Partial<Roadmap>) {
   await flush();
   const items = m.items ?? [];
+  const doneItems = items.filter((i) => i.done);
+  if (doneItems.length) {
+    const haveIds = new Set(state.record.map((r) => r.id));
+    const haveKeys = new Set(state.record.map((r) => (r.code ? `${r.code}|${r.sem}` : `${r.kind}|${r.title}|${r.sem}`)));
+    const added = doneItems.filter((i) => {
+      if (haveIds.has(i.id)) return false;
+      const k = i.code ? `${i.code}|${i.sem}` : `${i.kind}|${i.title}|${i.sem}`;
+      return !haveKeys.has(k);
+    });
+    if (added.length) {
+      const nextRecord = [...state.record, ...added];
+      const { version } = await api<{ version: number }>("PUT", "/me", { now: state.now, record: nextRecord, version: state.version });
+      set({ record: nextRecord, version });
+    }
+  }
   const made = await api<SavedMap>("POST", "/roadmaps", { ...m, items: items.filter((i) => !i.done) });
   set({ maps: [...state.maps, made] });
   setCur(made.id);
