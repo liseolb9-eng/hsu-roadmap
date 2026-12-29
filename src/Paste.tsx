@@ -1,5 +1,5 @@
 import { useState } from "react";
-import { parsePaste, type PasteRow } from "../shared/paste.ts";
+import { parsePaste, tidyOcr, type PasteRow } from "../shared/paste.ts";
 import { rules } from "../shared/plan.ts";
 import { SEMS, type Item } from "../shared/types.ts";
 import { draft } from "../shared/draft.ts";
@@ -18,11 +18,11 @@ export function Paste({ map, onClose }: { map: SavedMap; onClose: () => void }) 
     if (!file) return;
     setOcrState({ pct: 5, label: "문자 인식 준비 중…" });
     try {
-      const extracted = await readTranscriptImage(file, (pct, label) => setOcrState({ pct, label }));
+      const extracted = tidyOcr(ix, await readTranscriptImage(file, (pct, label) => setOcrState({ pct, label })));
       setText(extracted);
       if (extracted.trim()) {
         read(extracted);
-        toast("이미지에서 글자를 읽었어요. 맞는지 확인해 주세요.");
+        toast("이미지에서 글자를 읽었어요. 잘못 읽을 수 있으니 과목과 성적을 꼭 확인해 주세요.");
       } else {
         toast("이미지에서 글자를 찾지 못했어요. 더 선명한 캡처로 다시 시도해 주세요.");
       }

@@ -229,7 +229,8 @@ export function createApp({ db, adminKey, dist, secure = false }: { db: Db; admi
   return createServer(async (req, res) => {
     res.setHeader("X-Content-Type-Options", "nosniff");
     res.setHeader("Referrer-Policy", "same-origin");
-    res.setHeader("Content-Security-Policy", "default-src 'self'; style-src 'self' 'unsafe-inline'; img-src 'self' data:; frame-ancestors 'self'; base-uri 'none'; form-action 'self'");
+    // 'wasm-unsafe-eval'은 성적표 이미지를 브라우저 안에서 읽는 데만 쓴다. 외부 사이트 접속은 그대로 막는다
+    res.setHeader("Content-Security-Policy", "default-src 'self'; script-src 'self' 'wasm-unsafe-eval'; style-src 'self' 'unsafe-inline'; img-src 'self' data:; frame-ancestors 'self'; base-uri 'none'; form-action 'self'");
     const url = new URL(req.url ?? "/", "http://x");
     try {
       if (url.pathname.startsWith("/api/")) {

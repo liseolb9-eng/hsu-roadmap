@@ -18,6 +18,8 @@
     "catalog": "python3 tools/build_catalog.py --refresh && python3 tools/apply_timetable.py"
   },
   "devDependencies": {
+    "@tesseract.js-data/eng": "^1.0.0",
+    "@tesseract.js-data/kor": "^1.0.0",
     "@types/node": "^26.6.12",
     "@types/react": "^19.3.4",
     "@types/react-dom": "^19.3.0",
