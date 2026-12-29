@@ -294,6 +294,11 @@ input.ask-input[aria-label]{min-height:64px;font-size:19px;padding:14px 20px;bac
 .fb-tips{display:grid;gap:4px;font-size:13.5px;color:var(--ink2);list-style:disc;padding-left:18px}
 .cohort-box{padding:12px 14px;border:1px solid var(--line);border-radius:10px;background:var(--soft)}
 .ocr-row{display:flex;align-items:center;gap:10px;flex-wrap:wrap}
+.rec-courses{display:grid;gap:8px;padding:14px 16px;border-radius:10px;background:var(--soft);border:1px solid var(--line)}
+.rec-courses h3{font-size:15px}
+.rec-grid{display:grid;grid-template-columns:repeat(auto-fill,minmax(210px,1fr));gap:8px}
+.rec-item{display:grid;gap:2px;padding:10px 12px;border-radius:8px;background:#fff;border:1px solid var(--line);font-size:14px}
+.rec-reason{font-size:12px;font-weight:600;color:var(--t1)}
 .area textarea{field-sizing:content;max-height:60vh;padding:12px 14px}.area small{font-size:13px}
 .blocks{display:grid;gap:16px;justify-items:start}.block{border:1px solid var(--line);border-radius:14px;padding:18px;display:grid;gap:16px;width:100%;min-width:0;justify-items:stretch;animation:enter .4s var(--ease) backwards}.block>.link{justify-self:start;color:var(--bad)}
 .note-page{max-width:820px}.note-page .back{margin:0}

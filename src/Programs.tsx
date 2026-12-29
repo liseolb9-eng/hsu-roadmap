@@ -1,12 +1,63 @@
-import { useState } from "react";
-import { activities } from "./store.ts";
+import { useMemo, useState } from "react";
+import { activities, current, ix, trackName, useStore } from "./store.ts";
 
 const CATS = ["전체", "MD", "학사제도", "전공확장", "진학·실습"] as const;
 
-export function Programs({ compact = false }: { compact?: boolean }) {
+interface ProgramsProps {
+  compact?: boolean;
+  track1?: string;
+  track2?: string;
+  career?: string;
+  takenCodes?: string[];
+}
+
+export function Programs({ compact = false, track1, track2, career, takenCodes }: ProgramsProps) {
+  const st = useStore();
+  const active = current(st);
+  const t1 = track1 ?? active?.track1 ?? "";
+  const t2 = track2 ?? active?.track2 ?? "";
+  const job = (career ?? active?.career ?? "").trim();
+  const doneSet = useMemo(() => {
+    const rec = st.record.map((i) => i.code).filter((c): c is string => !!c);
+    return new Set([...rec, ...(takenCodes ?? [])]);
+  }, [st.record, takenCodes]);
+
   const [cat, setCat] = useState<(typeof CATS)[number]>(compact ? "MD" : "전체");
   const all = activities.programs ?? [];
   const list = cat === "전체" ? all : all.filter((p) => p.category === cat);
+
+  /** 아직 듣지 않은 과목 중 현재 트랙·진로와 가장 맞닿는 심화·실습·MD 연계 추천 과목 */
+  const picks = useMemo(() => {
+    if (!t1) return [];
+    const words = job.split(/[\s,·/()]+/).map((w) => w.trim()).filter((w) => w.length >= 2);
+    const tracks = [t1, t2].filter(Boolean);
+    const seen = new Set<string>();
+    const scored: { code: string; name: string; credits: number; track: string; reason: string; score: number }[] = [];
+    for (const id of tracks) {
+      const tr = ix.tracks.get(id);
+      if (!tr) continue;
+      for (const o of tr.courses) {
+        if (doneSet.has(o.code) || seen.has(o.code)) continue;
+        const c = ix.course(o.code);
+        if (!c) continue;
+        seen.add(o.code);
+        const isCap = /캡스톤|인턴십|현장|프로젝트|연계/.test(c.name);
+        const isAdv = o.slots.some((s) => s.startsWith("3-") || s.startsWith("4-"));
+        const isJob = words.some((w) => c.name.includes(w));
+        let score = 0;
+        const reasons: string[] = [];
+        if (isCap) { score += 4; reasons.push("실무·현장연계"); }
+        if (isJob) { score += 3; reasons.push("희망 진로 관련"); }
+        if (isAdv) { score += 2; reasons.push("3·4학년 심화"); }
+        if (o.type === "전필") { score += 2; reasons.push("전공필수"); }
+        if (score >= 2) {
+          scored.push({ code: o.code, name: c.name, credits: c.credits, track: tr.name, reason: reasons.join(" · "), score });
+        }
+      }
+    }
+    return scored.sort((a, b) => b.score - a.score).slice(0, 6);
+  }, [t1, t2, job, doneSet]);
+
   return (
     <section className={compact ? "programs compact" : "programs"}>
       <div className="programs-head">
@@ -24,6 +75,23 @@ export function Programs({ compact = false }: { compact?: boolean }) {
           ))}
         </div>
       </div>
+
+      {picks.length > 0 && (
+        <div className="rec-courses">
+          <h3>{trackName(t1)}{t2 ? ` · ${trackName(t2)}` : ""} 기준 추천 심화·실무 과목</h3>
+          <p className="muted small">아직 이수하지 않은 과목 중 현장연계·캡스톤·희망 진로와 가까운 수업을 골랐어요.</p>
+          <ul className="rec-grid">
+            {picks.map((c) => (
+              <li key={c.code} className="rec-item">
+                <b>{c.name}</b>
+                <span className="muted small">{c.track} · {c.credits}학점</span>
+                <span className="rec-reason">{c.reason}</span>
+              </li>
+            ))}
+          </ul>
+        </div>
+      )}
+
       <div className="program-grid">
         {list.map((p) => (
           <article key={p.id} className="program-card">
@@ -41,7 +109,9 @@ export function Programs({ compact = false }: { compact?: boolean }) {
         ))}
       </div>
       <p className="muted small">
-        개설 MD 목록과 신청 기간은 학년도마다 바뀔 수 있어요. 최신 내용은 학교 공지사항과 종합정보시스템에서 확인해 주세요.
+        개설 MD 목록과 신청 기간은 학년도마다 바뀔 수 있어요. 최신 내용은{" "}
+        <a href="https://www.hansung.ac.kr/bbs/cncschool/1871/226489/artclView.do" target="_blank" rel="noreferrer">C&amp;C스쿨 현장심화형 MD 공지</a>{" "}
+        및 종합정보시스템에서 확인해 주세요.
       </p>
     </section>
   );

@@ -4,7 +4,7 @@ import { parsePaste } from "../shared/paste.ts";
 import { readTranscriptImage } from "./ocr.ts";
 import type { CreditFocus } from "../shared/draft.ts";
 import { TRIALS, comboSynergy, recommend, relevantInterests, stability, suggestCareersFromHistory, type Match } from "../shared/recommend.ts";
-import { SEMS, semName, type Item } from "../shared/types.ts";
+import { SEMS, semName, type Item, type Zone } from "../shared/types.ts";
 import { activities, createMap, ensureSession, ix, newId, setNow, tags, toast, track, trackName, useStore } from "./store.ts";
 import { CreditBar } from "./CreditBar.tsx";
 import { RulesBox } from "./Guard.tsx";
@@ -22,7 +22,8 @@ export function PathPick({ id, value, onChange }: { id: string; value: string; o
   );
 }
 
-interface Answers { career: string; likes: string[]; detail: string; now: string; takenCodes: string[]; doneActs: string[]; skipGeneralReq: boolean; skipMajorBasic: boolean; t1: string; t2: string; p1: string; p2: string; later: boolean; focus: CreditFocus; areas: string[] }
+interface TakenMeta { title: string; credits: number; sem: string; grade?: string; zone?: Zone }
+interface Answers { career: string; likes: string[]; detail: string; now: string; takenCodes: string[]; takenMeta?: Record<string, TakenMeta>; doneActs: string[]; skipGeneralReq: boolean; skipMajorBasic: boolean; t1: string; t2: string; p1: string; p2: string; later: boolean; focus: CreditFocus; areas: string[] }
 type Step = "hello" | "career" | "likes" | "now" | "taken" | "t1" | "p1" | "t2" | "p2" | "balance" | "done";
 const NAME: Record<Step, string> = { hello: "시작", career: "희망 진로", likes: "세부 관심", now: "지금 학기", taken: "들은 수업·활동", t1: "첫 번째 트랙", p1: "목표 진로", t2: "두 번째 트랙", p2: "목표 진로", balance: "남은 21학점", done: "4년 계획" };
 const FOCUS_OPTS: { id: CreditFocus; title: string; desc: string }[] = [
@@ -236,7 +237,7 @@ function Options({ value, not, firstTrackId, list, firm, onPick }: { value: stri
   );
 }
 
-function buildPriorItems(now: string, existing: Item[], takenCodes: string[], doneActs: string[]): Item[] {
+function buildPriorItems(now: string, existing: Item[], takenCodes: string[], doneActs: string[], takenMeta?: Record<string, TakenMeta>): Item[] {
   const nowIdx = SEMS.indexOf(now);
   const prevSem = SEMS[Math.max(0, (nowIdx < 0 ? 1 : nowIdx) - 1)];
   const pastSems = nowIdx > 0 ? SEMS.slice(0, nowIdx) : ["1-1"];
@@ -244,10 +245,21 @@ function buildPriorItems(now: string, existing: Item[], takenCodes: string[], do
   const extraCourses: Item[] = [];
   for (const code of takenCodes) {
     if (have.has(code)) continue;
+    const meta = takenMeta?.[code];
     const c = ix.course(code);
-    if (!c) continue;
-    const slot = ix.slots(code).find((s) => pastSems.includes(s)) ?? prevSem;
-    extraCourses.push({ id: newId(), kind: "course", sem: slot, code, title: c.name, credits: c.credits, done: true });
+    if (!meta && !c) continue;
+    const slot = meta?.sem ?? ix.slots(code).find((s) => pastSems.includes(s)) ?? prevSem;
+    extraCourses.push({
+      id: newId(),
+      kind: "course",
+      sem: slot,
+      code,
+      title: meta?.title ?? c!.name,
+      credits: meta?.credits ?? c!.credits,
+      done: true,
+      ...(meta?.grade ? { grade: meta.grade } : {}),
+      ...(meta?.zone ? { zone: meta.zone } : {}),
+    });
   }
   const haveActs = new Set(existing.filter((i) => i.kind === "external").map((i) => i.title));
   const extraActs: Item[] = doneActs
@@ -278,12 +290,16 @@ function TakenStep({ a, setA, head, onNext, onSkip }: { a: Answers; setA: (next:
   };
   const applyPasteText = (src: string) => {
     const res = parsePaste(ix, src, [], "1-1");
-    const found = res.rows.map((r) => r.code).filter((c): c is string => !!c);
-    if (!found.length) { toast("과목을 찾지 못했어요. 과목 이름이나 코드가 들어 있는지 확인해 주세요."); return; }
-    setA({ ...a, takenCodes: [...new Set([...a.takenCodes, ...found])] });
+    const valid = res.rows.filter((r): r is typeof r & { code: string } => !!r.code);
+    if (!valid.length) { toast("과목을 찾지 못했어요. 과목 이름이나 코드가 들어 있는지 확인해 주세요."); return; }
+    const nextMeta: Record<string, TakenMeta> = { ...(a.takenMeta ?? {}) };
+    for (const r of valid) {
+      nextMeta[r.code] = { title: r.title, credits: r.credits, sem: r.sem, grade: r.grade, zone: r.zone };
+    }
+    setA({ ...a, takenCodes: [...new Set([...a.takenCodes, ...valid.map((r) => r.code)])], takenMeta: nextMeta });
     setPasteText("");
     setShowPaste(false);
-    toast(`${found.length}과목을 체크했어요.`);
+    toast(`${valid.length}과목을 실제 학기 기준으로 체크했어요.`);
   };
   const readPaste = () => applyPasteText(pasteText);
   const onPasteImage = async (file?: File) => {
@@ -403,10 +419,10 @@ function TakenStep({ a, setA, head, onNext, onSkip }: { a: Answers; setA: (next:
 function Result({ a, steps, open, head }: { a: Answers; steps: Step[]; open: (s: Step) => void; head: Ref<HTMLHeadingElement> }) {
   const s = useStore();
   const [busy, setBusy] = useState(false);
-  const { t1, t2, p1, p2, now, career, detail, focus, areas, takenCodes, doneActs, skipGeneralReq, skipMajorBasic } = a;
+  const { t1, t2, p1, p2, now, career, detail, focus, areas, takenCodes, takenMeta, doneActs, skipGeneralReq, skipMajorBasic } = a;
   const fullCareer = [career.trim(), detail.trim()].filter(Boolean).join(" · ");
   const syn = comboSynergy(ix.tracks.get(t1), ix.tracks.get(t2));
-  const keepItems = useMemo(() => buildPriorItems(now, s.record, takenCodes, doneActs), [now, s.record, takenCodes, doneActs]);
+  const keepItems = useMemo(() => buildPriorItems(now, s.record, takenCodes, doneActs, takenMeta), [now, s.record, takenCodes, doneActs, takenMeta]);
   const feedback = useMemo(() => suggestCareersFromHistory(ix, tags, [...new Set([...s.record.map((i) => i.code).filter((c): c is string => !!c), ...takenCodes])], doneActs), [s.record, takenCodes, doneActs]);
   // 지난 학기 기록이 없으면 1학년부터 권장 과목으로 채워 두고, 성적을 넣은 뒤 다시 맞춘다
   const guess = now !== "1-1" && !keepItems.some((i) => i.kind === "course") && !skipGeneralReq && !skipMajorBasic;
@@ -473,7 +489,7 @@ function Result({ a, steps, open, head }: { a: Answers; steps: Step[]; open: (s:
         <RulesBox list={made.rules} />
         <Mini items={items} />
       </div>}
-      <Programs compact />
+      <Programs compact track1={t1} track2={t2} career={fullCareer} takenCodes={takenCodes} />
     </section>
   );
 }
