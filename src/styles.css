@@ -123,6 +123,9 @@ input[type=checkbox],input[type=radio]{width:17px;height:17px;accent-color:var(-
 .card.done{background:var(--cs);border-color:transparent}
 .card.open{border-style:dashed;border-color:#aab3c7;background:none}.card.open .card-title{font-weight:500;color:var(--ink2)}
 .card.bad{border-color:var(--bad)}.card.marked{outline:2px solid var(--t1);outline-offset:1px}
+.card-del{position:absolute;right:4px;bottom:4px;width:22px;height:22px;border:0;border-radius:5px;background:#fff;color:var(--ink3);font-size:15px;line-height:1;display:grid;place-items:center;padding:0;opacity:0;pointer-events:none;box-shadow:0 1px 4px #14234b1f;transition:opacity .12s,background-color .12s,color .12s}
+.card:hover .card-del,.card:focus-within .card-del{opacity:1;pointer-events:auto}
+.card-del:hover{background:var(--bads);color:var(--bad)}
 .add{border:0;background:none;border-radius:6px;color:var(--ink3);min-height:30px;display:grid;place-items:center;margin-top:auto}.add:hover,.add:focus-visible{background:var(--soft);color:var(--ink)}
 .grid .after-col{width:172px;border-left:1px solid var(--line);padding:9px;font-weight:700;font-size:14px}.grid td.after-col{padding:6px;height:1px;border-bottom:1px solid var(--line)}
 .after-col textarea{height:100%;min-height:420px;border-color:transparent;font-weight:400;font-size:14px;resize:none;background:var(--soft)}

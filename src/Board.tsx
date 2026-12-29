@@ -174,6 +174,7 @@ function Card({ i, s, onOpen, bad, marked, noted }: { noted: boolean; i: Item; s
         <span className="card-meta">{i.kind === "course" ? <><i className="dot" />{type} {i.credits}{i.grade && <b>{i.grade}</b>}{noted && <em>기록</em>}</> : i.points ? `${i.points}pt` : ""}</span>
       </div>
       {!i.open && <input type="checkbox" checked={!!i.done} onChange={(e) => patchItem(i.id, { done: e.target.checked, grade: e.target.checked ? i.grade : undefined })} aria-label={`${i.title} ${i.kind === "course" ? "이수" : "완료"}`} />}
+      <button type="button" className="card-del" onClick={(e) => { e.stopPropagation(); removeItem(i.id); }} aria-label={`${i.title} 빼기`} title="빼기">×</button>
     </div>
   );
 }
