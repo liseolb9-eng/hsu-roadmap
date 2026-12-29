@@ -1,7 +1,8 @@
 import { Index, isDeep, majorNeed, rules, step, summarize } from "./plan.ts";
 import { SEMS, type CourseType, type Item, type Offer, type Roadmap, type Track } from "./types.ts";
 
-export interface DraftInput { track1: string; track2: string; career: string; now: string; path1?: string; path2?: string; keep?: Item[] }
+export type CreditFocus = "major" | "general" | "md" | "balance";
+export interface DraftInput { track1: string; track2: string; career: string; now: string; path1?: string; path2?: string; keep?: Item[]; focus?: CreditFocus; areas?: string[] }
 let seq = 0;
 export const newId = () => (globalThis.crypto?.randomUUID?.().slice(0, 8) ?? Date.now().toString(36)) + (seq++).toString(36);
 
@@ -104,24 +105,44 @@ export function draft(ix: Index, d: DraftInput): Item[] {
   for (const q of queue) if (!place(q.code, q.slots, target)) place(q.code, q.slots, rules.creditsPerSem);
 
   // 교양과 자유선택은 과목을 정하지 않고 자리만 잡아 둔다
-  const open = (title: string, zone: "gen" | "free" | "t1" | "t2", credits: number) => {
+  const open = (title: string, zone: "gen" | "free" | "t1" | "t2", credits: number, area?: string) => {
     const roomy = [...sems].sort((a, b) => load[a] - load[b] || a.localeCompare(b));
     // 교양은 앞 학기부터, 나머지는 가장 여유 있는 학기부터 채운다
     const s = (zone === "gen" ? sems.find((x) => load[x] + credits <= target) : undefined) ?? roomy.find((x) => load[x] + credits <= rules.creditsPerSem);
     if (!s) return false;
     load[s] += credits;
-    items.push({ id: newId(), kind: "course", sem: s, title, credits, zone, open: true });
+    items.push({ id: newId(), kind: "course", sem: s, title, credits, zone, open: true, ...(area ? { area } : {}) });
     return true;
   };
-  const fill = (title: string, zone: "gen" | "free" | "t1" | "t2", left: number) => { while (left > 0) { const c = Math.min(3, left); if (!open(title, zone, c)) break; left -= c; } };
+  const fill = (title: string, zone: "gen" | "free" | "t1" | "t2", left: number, labelAt?: (i: number) => { title: string; area?: string }) => {
+    let i = 0;
+    while (left > 0) {
+      const c = Math.min(3, left);
+      const next = labelAt ? labelAt(i++) : { title };
+      if (!open(next.title, zone, c, next.area)) break;
+      left -= c;
+    }
+  };
   const short = (z: "gen" | "free" | "t1" | "t2") => { const x = summarize(ix, { track1: d.track1, track2: d.track2, items }).zones[z]; return x.need - x.done - x.plan; };
   // 두 트랙에 겹치는 과목은 자리를 채울 때마다 다시 나뉘므로 모자란 학점이 없어질 때까지 본다
   for (let n = 0; n < 4 && (short("t1") > 0 || short("t2") > 0); n++) {
     if (d.track1) fill("전공 과목 고르기", "t1", short("t1"));
     if (!isDeep(ix, d)) fill(d.track2 ? "전공 과목 고르기" : "제2트랙 과목 고르기", "t2", short("t2"));
   }
-  fill("교양 고르기", "gen", short("gen"));
-  fill("자유롭게 고르기", "free", short("free"));
+  const areas = (d.areas ?? []).filter((x) => rules.areas.includes(x));
+  fill("교양 고르기", "gen", short("gen"), areas.length ? (i) => { const area = areas[i % areas.length]; return { title: `${area} 교양 고르기`, area }; } : undefined);
+  const freeLeft = short("free");
+  if (d.focus === "major") {
+    fill("전공 심화·실습 고르기", "free", freeLeft);
+  } else if (d.focus === "general") {
+    fill("교양·타분야 폭넓게", "free", freeLeft, areas.length ? (i) => { const area = areas[i % areas.length]; return { title: `${area} 교양·타분야`, area }; } : undefined);
+  } else if (d.focus === "md") {
+    const mdCredits = Math.min(9, freeLeft);
+    fill("마이크로디그리(MD) 과목", "free", mdCredits);
+    fill("진로탐색·자격·여유 학점", "free", freeLeft - mdCredits);
+  } else {
+    fill("자유롭게 고르기", "free", freeLeft);
+  }
   return items;
 }
 

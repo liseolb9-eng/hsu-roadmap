@@ -40,6 +40,124 @@ export function recommend(ix: Index, tags: Tags, picks: string[], career: string
 }
 
 export const TRIALS = 100, TOP = 6;
+
+/** 희망 진로 글자에 자주 쓰이는 키워드와 관심사 id의 보조 연결 */
+const CAREER_HINTS: [RegExp, string[]][] = [
+  [/데이터|분석|bi|통계|ai|인공지능|머신러닝|딥러닝/i, ["data", "code"]],
+  [/보안|해킹|프라이버시|사이버|정보보호/i, ["security", "code"]],
+  [/앱|모바일|웹|개발|프로그래|소프트웨어|sw|프론트|백엔드|클라우드|서버|엔지니어/i, ["code", "security"]],
+  [/로봇|기계|반도체|전자|회로|임베디드|하드웨어|모빌리티/i, ["machine", "code"]],
+  [/ux|ui|디자인|시각|브랜드|일러스트|그래픽/i, ["visual", "video"]],
+  [/게임|영상|애니|콘텐츠|pd|유튜브|미디어|3d|vr|ar/i, ["video", "visual"]],
+  [/패션|뷰티|스타일|의류|md/i, ["fashion", "biz"]],
+  [/공간|인테리어|건축|도시|전시|vmd|부동산/i, ["space", "visual"]],
+  [/마케|경영|사업|기획|창업|전략|영업|컨설팅|pm|po/i, ["biz", "data", "money"]],
+  [/회계|금융|경제|재무|투자|무역|은행|세무|재경/i, ["money", "data"]],
+  [/공무|행정|정책|법|공기업|공공/i, ["policy", "people"]],
+  [/큐레이|역사|문학|글|출판|작가|도서|기록|에디터/i, ["story", "space"]],
+  [/한국어|영어|번역|통역|외국어|언어|글로벌/i, ["lang", "people"]],
+  [/교사|교육|상담|복지|가르|코치/i, ["people", "lang"]],
+  [/무용|발레|연기|공연|무대|예술/i, ["stage", "visual"]],
+];
+
+/**
+ * 희망 진로(career)에 맞는 관심사만 추려서 돌려준다.
+ * 1) 실제 카탈로그에서 해당 진로와 맞는 트랙들의 관심사 가중치를 합산하고
+ * 2) 보조 키워드 힌트를 더해, 선택한 진로와 직접 관련된 선택지만 남긴다.
+ */
+export function relevantInterests(ix: Index, tags: Tags, career: string): { items: Tags["interests"]; narrowed: boolean } {
+  const q = career.trim();
+  if (!q) return { items: tags.interests, narrowed: false };
+  const weights = new Map<string, number>();
+  const matched = recommend(ix, tags, [], q, []).slice(0, 6);
+  for (const m of matched) {
+    const t = tags.tracks[m.track.id] ?? {};
+    for (const [id, v] of Object.entries(t)) {
+      weights.set(id, (weights.get(id) ?? 0) + v * Math.max(1, m.score));
+    }
+  }
+  for (const [re, ids] of CAREER_HINTS) {
+    if (re.test(q)) {
+      ids.forEach((id, i) => weights.set(id, (weights.get(id) ?? 0) + (i === 0 ? 12 : 7)));
+    }
+  }
+  const scored = tags.interests
+    .map((item) => ({ item, w: weights.get(item.id) ?? 0 }))
+    .filter((x) => x.w > 0)
+    .sort((a, b) => b.w - a.w);
+  if (!scored.length) return { items: tags.interests, narrowed: false };
+  return { items: scored.slice(0, 6).map((x) => x.item), narrowed: true };
+}
+
+/** 한성대 1트랙 + 2트랙 조합이 심화인지 융합인지와 공개 자료 기반 조합 방향 설명 */
+export function comboSynergy(a?: Track, b?: Track): { kind: "심화 조합" | "융합 조합"; note: string } | null {
+  if (!a || !b) return null;
+  if (a.college === b.college) {
+    return {
+      kind: "심화 조합",
+      note: "같은 단과대 안에서 인접한 두 트랙을 묶어 한 분야의 전문성을 깊게 파는 조합이에요.",
+    };
+  }
+  const pair = [a.college, b.college].sort().join("+");
+  const NOTES: Record<string, string> = {
+    "DES+ENG": "개발과 디자인 언어를 함께 익혀 UI/UX·프론트엔드·서비스 기획 직무에 강점이 생기는 융합 조합이에요.",
+    "ENG+SOC": "경영·정책·경제 도메인에 데이터·SW 역량을 더해 분석가·전략기획·데이터 마케터로 확장하기 좋은 융합 조합이에요.",
+    "DES+HUM": "인문학적 스토리텔링에 시각·공간·콘텐츠 제작 역량을 결합해 전시·브랜드·콘텐츠 기획으로 뻗기 좋은 조합이에요.",
+    "DES+SOC": "시장·비즈니스 감각과 디자인 역량을 함께 쌓아 브랜드 매니저·패션MD·프로덕트 기획에 어울리는 조합이에요.",
+    "ENG+HUM": "인문·언어·역사 이해에 디지털·AI 기술을 더해 디지털 인문학·언어 AI·에듀테크 분야로 넓히는 조합이에요.",
+    "HUM+SOC": "사회·제도 이해와 글쓰기·언어 역량을 결합해 정책·공공·글로벌 커뮤니케이션에 강점을 만드는 조합이에요.",
+    "CRE+ENG": "AI·보안·모빌리티 같은 창의융합 전공에 공학 핵심 트랙을 더해 기술 깊이를 끌어올리는 조합이에요.",
+    "CRE+SOC": "AI·보안·창업 역량에 경영·법·정책 이해를 더해 기술 기반 사업·거버넌스 진로로 잇는 조합이에요.",
+    "CRE+DES": "AI·모빌리티·콘텐츠 기술과 디자인 감각을 묶어 차세대 인터랙티브 서비스·제품을 다루는 조합이에요.",
+    "CRE+HUM": "첨단 기술·보안·콘텐츠와 인문·언어·문화 감각을 연결해 기획·윤리·콘텐츠 직무로 확장하는 조합이에요.",
+  };
+  return {
+    kind: "융합 조합",
+    note: NOTES[pair] ?? "서로 다른 단과대의 두 트랙을 섞어 자신만의 융합 전공 강점을 만드는 조합이에요.",
+  };
+}
+
+export interface CareerFeedback {
+  tracks: { track: Track; matchedCourses: string[]; jobs: string[] }[];
+  careerIdeas: string[];
+  activityTips: string[];
+}
+
+const ACT_TIPS: Record<string, string> = {
+  인턴십: "실무 경험이 있어 직무 중심 심화·현장연계 MD나 바로 포트폴리오 고도화로 잇기 좋아요.",
+  공모전: "수상·출품 경험은 면접 노트와 직무 역량 증명에 바로 쓸 수 있어요.",
+  "개인 프로젝트": "직접 만든 결과물이 있어 개발·기획·데이터·디자인 실무형 진로를 어필하기 유리해요.",
+  "포트폴리오 정리": "지금까지 한 활동을 직무별로 묶어 두면 4학년 취업·대학원 컨택 준비가 빨라져요.",
+  "자격증 준비": "전공·직무 자격은 공공·회계·IT·보안 분야 서류 경쟁력을 높여 줘요.",
+  "어학 시험": "어학 역량이 있어 글로벌비즈니스·국제무역·해외진출 직무까지 시야를 넓힐 수 있어요.",
+  대외활동: "협업·커뮤니케이션 경험이 있어 마케팅·기획·브랜드·PM 직무와 잘 맞아요.",
+  봉사활동: "사회 문제·교육·공공·상담 분야 진로에서 강점이 되는 경험이에요.",
+  스터디: "기초를 꾸준히 다진 경험이 있어 전공 심화·학석사 연계과정 준비에도 도움이 돼요.",
+};
+
+/** 이미 들은 과목 코드와 해본 대외활동을 바탕으로 고민해 볼 수 있는 트랙·진로 피드백을 만든다 */
+export function suggestCareersFromHistory(ix: Index, tags: Tags, doneCodes: string[], doneActs: string[] = []): CareerFeedback {
+  const codeSet = new Set(doneCodes);
+  const tracks = codeSet.size
+    ? ix.catalog.tracks
+        .map((track) => {
+          const matchedCourses = track.courses
+            .filter((o) => codeSet.has(o.code))
+            .map((o) => ix.course(o.code)?.name ?? o.code);
+          const jobs = [...new Set([...track.paths.map((p) => p.career), ...track.jobs])].slice(0, 4);
+          return { track, matchedCourses, jobs };
+        })
+        .filter((x) => x.matchedCourses.length > 0)
+        .sort((a, b) => b.matchedCourses.length - a.matchedCourses.length)
+        .slice(0, 3)
+    : [];
+  const careerIdeas = [...new Set(tracks.flatMap((t) => t.jobs))].slice(0, 6);
+  // 들은 과목이 있을 때 관련 관심사 축으로도 보조 설명을 덧붙일 수 있게 tags 파라미터를 유지
+  void tags;
+  const activityTips = doneActs.map((act) => ACT_TIPS[act]).filter(Boolean).slice(0, 4);
+  return { tracks, careerIdeas, activityTips };
+}
+
 /**
  * 추천이 얼마나 믿을 만한지 재는 민감도 분석.
  * 관심사 점수는 팀이 정한 값이라 틀릴 수 있으므로, 점수를 1점씩, 근거별 비중을 30%까지 무작위로 바꿔

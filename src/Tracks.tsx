@@ -6,15 +6,16 @@ import { safeDraft } from "../shared/safe.ts";
 import { SEMS, type Track } from "../shared/types.ts";
 import { api, createMap, current, ix, pairName, tags, toast, track, trackName, useStore } from "./store.ts";
 import { Empty, TrackSelect, go, useRoute } from "./ui.tsx";
+import { Programs } from "./Programs.tsx";
 
-const TABS = [["", "나에게 맞는 트랙"], ["compare", "조합 비교"], ["switch", "트랙 바꿔보기"]];
+const TABS = [["", "나에게 맞는 트랙"], ["compare", "조합 비교"], ["switch", "트랙 바꿔보기"], ["programs", "MD·특별과정"]];
 export function Tracks() {
   const [path] = useRoute(), tab = path.split("/")[1] ?? "";
   return (
     <div className="page">
       <div className="page-head"><h1>트랙 찾기</h1></div>
       <nav className="subtabs" aria-label="트랙 찾기 메뉴">{TABS.map(([k, n]) => <a key={k} href={`#/tracks${k ? "/" + k : ""}`} aria-current={tab === k ? "page" : undefined}>{n}</a>)}</nav>
-      {tab === "compare" ? <Compare /> : tab === "switch" ? <Switch /> : <Find />}
+      {tab === "compare" ? <Compare /> : tab === "switch" ? <Switch /> : tab === "programs" ? <Programs /> : <Find />}
     </div>
   );
 }

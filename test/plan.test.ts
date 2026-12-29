@@ -4,7 +4,7 @@ import { readFileSync } from "node:fs";
 import { Index, check, summarize, step } from "../shared/plan.ts";
 import { draft, whatIf } from "../shared/draft.ts";
 import { parsePaste } from "../shared/paste.ts";
-import { recommend } from "../shared/recommend.ts";
+import { comboSynergy, recommend, relevantInterests, suggestCareersFromHistory } from "../shared/recommend.ts";
 import { SEMS, type Item, type Roadmap } from "../shared/types.ts";
 
 const ix = new Index(JSON.parse(readFileSync(new URL("../data/catalog.json", import.meta.url), "utf8")));
@@ -132,4 +132,43 @@ test("희망 진로는 '개발자' 같은 흔한 말보다 분야를 먼저 본�
   assert.equal(top("UX 디자이너")[0], "UX/UI디자인트랙");
   assert.equal(top("한국어 교사")[0], "한국어교육트랙");
   assert.ok(top("데이터 분석가").slice(0, 4).includes("빅데이터트랙"));
+});
+
+test("희망 진로에 따라 관련 관심사만 추리고, 비어 있으면 전체를 보여 준다", () => {
+  const empty = relevantInterests(ix, tags, "");
+  assert.equal(empty.narrowed, false);
+  assert.equal(empty.items.length, tags.interests.length);
+
+  const sec = relevantInterests(ix, tags, "보안 엔지니어");
+  assert.equal(sec.narrowed, true);
+  assert.ok(sec.items.length <= 6 && sec.items.some((i) => i.id === "security"));
+
+  const data = relevantInterests(ix, tags, "데이터 분석가");
+  assert.equal(data.narrowed, true);
+  assert.ok(data.items.some((i) => i.id === "data"));
+});
+
+test("트랙 조합은 같은 단과대면 심화, 다른 단과대면 융합으로 구분한다", () => {
+  const deep = comboSynergy(ix.tracks.get(BIG), ix.tracks.get(WEB));
+  assert.equal(deep?.kind, "심화 조합");
+  const fuse = comboSynergy(ix.tracks.get(BIG), ix.tracks.get(id("UX/UI디자인트랙")));
+  assert.equal(fuse?.kind, "융합 조합");
+});
+
+test("남은 21학점 방향과 관심 교양 영역이 초안 슬롯에 반영된다", () => {
+  const md = draft(ix, { track1: BIG, track2: WEB, career: "데이터 분석가", now: "1-1", focus: "md" });
+  assert.equal(md.filter((i) => i.title === "마이크로디그리(MD) 과목").reduce((a, i) => a + i.credits, 0), 9);
+
+  const gen = draft(ix, { track1: BIG, track2: WEB, career: "데이터 분석가", now: "1-1", focus: "general", areas: ["인문", "과학기술"] });
+  assert.ok(gen.some((i) => i.area === "인문" && i.open));
+  assert.ok(gen.some((i) => i.area === "과학기술" && i.open));
+});
+
+test("이미 들은 수업과 대외활동으로 추천 트랙·진로 피드백을 만든다", () => {
+  const sample = ix.tracks.get(BIG)!.courses.slice(0, 3).map((o) => o.code);
+  const fb = suggestCareersFromHistory(ix, tags, sample, ["인턴십", "공모전"]);
+  assert.ok(fb.tracks.length >= 1);
+  assert.ok(fb.tracks.some((t) => t.track.id === BIG));
+  assert.ok(fb.careerIdeas.length >= 1);
+  assert.equal(fb.activityTips.length, 2);
 });
