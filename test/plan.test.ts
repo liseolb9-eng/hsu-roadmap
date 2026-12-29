@@ -183,6 +183,15 @@ test("복학생·이전 학번 옵션으로 1학년 교필·전기 자동 배치
   const checked = verify(ix.catalog, { track1: BIG, track2: WEB, items }, {}, undefined, { skipGeneralReq: true, skipMajorBasic: true });
   assert.equal(checked.find((r) => r.id === "general")?.status, "ask");
   assert.equal(checked.find((r) => r.id === "major전기")?.status, "ask");
+
+  // 저장된 로드맵(goals)에 옵션이 들어가면 check()와 verify()가 별도 opts 없이도 제외 처리한다
+  const savedMap: Roadmap = { id: "s", title: "", career: "", track1: BIG, track2: WEB, items, after: "", goals: { skipGeneralReq: "1", skipMajorBasic: "1" } };
+  const c = check(ix, savedMap, "3-1");
+  assert.equal(c.some((x) => x.id.startsWith("gen") && x.level === "warn"), false);
+  assert.equal(c.some((x) => x.id.endsWith("전기") && x.level === "error"), false);
+  const v = verify(ix.catalog, savedMap);
+  assert.equal(v.find((r) => r.id === "general")?.status, "ask");
+  assert.equal(v.find((r) => r.id === "major전기")?.status, "ask");
 });
 
 test("종정시 실제 성적표(역순·헤더 공백·카탈로그 외 과목·OCR 오타)를 모두 읽는다", () => {

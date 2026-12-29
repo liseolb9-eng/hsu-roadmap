@@ -349,19 +349,17 @@
    "name": "내가그린학기",
    "badge": "최대 18~36학점",
    "when": "글로벌·산학·창업",
-   "summary": "글로벌리더(최대 36학점), 산학협력(최대 24학점), 창업실습(최대 18학점) 등 학생이 직접 설계해 학점을 받는 학기제예요.",
-   "example": "장기 프로젝트·창업·해외 활동과 연계",
-   "url": "https://www.hansung.ac.kr/hansung/6218/subview.do"
+   "summary": "글로벌리더, 산학협력, 창업실습 등 학생이 직접 설계해 학점을 받는 학기제예요.",
+   "example": "장기 프로젝트·창업·해외 활동과 연계"
   },
   {
    "id": "explore-credit",
    "category": "학사제도",
    "name": "진로탐색학점제",
-   "badge": "학기당 3~9학점",
-   "when": "최대 18학점 인정",
+   "badge": "자기주도 설계",
+   "when": "학기별 공지 확인",
    "summary": "진로·연구·창작·자격 준비 같은 자기주도 활동을 계획·수행하고 학점으로 인정받는 제도예요.",
-   "example": "연구·포트폴리오·진로 실험",
-   "url": "https://www.hansung.ac.kr/hansung/6218/subview.do"
+   "example": "연구·포트폴리오·진로 실험"
   },
   {
    "id": "minor",
@@ -380,8 +378,7 @@
    "badge": "7+3 / 8+3학기",
    "when": "조기·정규 선택",
    "summary": "학부 재학 중 대학원 과목을 미리 듣고 석사 학위를 단축 취득할 수 있는 연구 진로 과정이에요.",
-   "example": "대학원 진학 준비생 추천",
-   "url": "https://www.hansung.ac.kr/hansung/6218/subview.do"
+   "example": "대학원 진학 준비생 추천"
   },
   {
    "id": "ipp",

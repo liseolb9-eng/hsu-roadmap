@@ -8,13 +8,15 @@ import { SEMS, type Catalog, type Item, type Roadmap } from "./types.ts";
  */
 export type Status = "pass" | "fail" | "ask";
 export interface Rule { id: string; name: string; status: Status; detail: string; source?: [string, string]; hard?: boolean }
-type Plan = Pick<Roadmap, "track1" | "track2" | "items">;
+type Plan = Pick<Roadmap, "track1" | "track2" | "items"> & Partial<Pick<Roadmap, "goals">>;
 const [GRAD, MAJOR, GENERAL] = rules.sources as [string, string][];
 const LAST: Record<string, number> = { "Ⅰ": 1, "Ⅱ": 2, "Ⅲ": 3, "1": 1, "2": 2, "3": 3 };
 const names = (l: string[]) => [...new Set(l)].slice(0, 3).join(", ") + (new Set(l).size > 3 ? ` 외 ${new Set(l).size - 3}개` : "");
 
 export interface VerifyOpts { skipGeneralReq?: boolean; skipMajorBasic?: boolean }
 export function verify(cat: Catalog, r: Plan, caps: Record<string, number> = {}, today = Date.now(), opts: VerifyOpts = {}): Rule[] {
+  const skipBasic = opts.skipMajorBasic ?? r.goals?.skipMajorBasic === "1";
+  const skipGeneral = opts.skipGeneralReq ?? r.goals?.skipGeneralReq === "1";
   const out: Rule[] = [];
   const rule = (id: string, name: string, bad: string[], good: string, source?: [string, string], hard = false) => out.push({ id, name, status: bad.length ? "fail" : "pass", detail: bad.length ? names(bad) : good, source, hard });
   const t1 = cat.tracks.find((t) => t.id === r.track1), t2 = cat.tracks.find((t) => t.id === r.track2);
@@ -50,7 +52,7 @@ export function verify(cat: Catalog, r: Plan, caps: Record<string, number> = {},
     const deep = !t2 && !t1.name.endsWith("트랙");
     const need = (deep ? (t1.college === "CRE" ? rules.deep.CRE : rules.deep.default) : rules.track) as Record<string, number>;
     for (const [ty, label] of [["전기", "전공기초"], ["전필", "전공필수"], ["", "전공 합계"]] as const) {
-      if (ty === "전기" && opts.skipMajorBasic) {
+      if (ty === "전기" && skipBasic) {
         out.push({ id: "major전기", name: "전공기초 학점을 채우나", status: "ask", detail: "구 교육과정(이전 학번) 이수·면제로 자동 배치를 건너뛰었어요. 종합정보시스템 가사정표에서 본인 학번 기준 전공기초를 확인하세요.", source: MAJOR });
         continue;
       }
@@ -67,7 +69,7 @@ export function verify(cat: Catalog, r: Plan, caps: Record<string, number> = {},
     }
   } else out.push({ id: "major", name: "전공 학점을 채우나", status: "ask", detail: t1 ? "학교 홈페이지에 과목표가 없는 트랙이 있어 확인하지 못했어요. 학과에 물어보세요." : "트랙을 고르면 확인할 수 있어요.", source: MAJOR });
 
-  if (opts.skipGeneralReq) {
+  if (skipGeneral) {
     out.push({ id: "general", name: "교양필수를 모두 넣었나", status: "ask", detail: "구 교육과정(이전 학번) 이수·면제로 2024학번 이후 교필 자동 배치를 건너뛰었어요. 종합정보시스템 가사정표에서 본인 학번 기준 교필을 확인하세요.", source: GENERAL });
   } else {
     rule("general", "교양필수를 모두 넣었나", (rules.requiredGeneral as [string, string[]][]).filter(([, codes]) => !codes.some((c) => uniq.has(c))).map(([n]) => n), "교양필수 5개 영역이 모두 있어요.", GENERAL);

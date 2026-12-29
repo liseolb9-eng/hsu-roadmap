@@ -32,8 +32,8 @@ export function cleanItems(v: unknown, done: boolean | null): Item[] {
 }
 export function cleanGoals(v: unknown) {
   const o = (v && typeof v === "object" ? v : {}) as Record<string, unknown>;
-  // 학기별 목표와 함께 트랙을 고른 이유(why), 상담 질문(ask)을 둔다
-  return Object.fromEntries([...SEMS, "why", "ask"].filter((s) => o[s]).map((s) => [s, text(o[s], s.length === 3 && s[1] === "-" ? 200 : 500)]));
+  // 학기별 목표와 함께 트랙을 고른 이유(why), 상담 질문(ask), 복학생 옵션(skipGeneralReq, skipMajorBasic)을 둔다
+  return Object.fromEntries([...SEMS, "why", "ask", "skipGeneralReq", "skipMajorBasic"].filter((s) => o[s]).map((s) => [s, text(o[s], s.length === 3 && s[1] === "-" ? 200 : 500)]));
 }
 export function cleanNote(v: unknown): Note {
   const o = (v && typeof v === "object" ? v : {}) as Record<string, unknown>;

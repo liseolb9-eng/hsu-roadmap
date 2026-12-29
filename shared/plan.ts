@@ -186,6 +186,8 @@ export function check(ix: Index, r: Roadmap, now: string, s = summarize(ix, r)):
     if (p && !(p.done || i.done)) out.push({ id: "dup" + i.id, level: "warn", items: [p.id, i.id], text: `${i.title}${josa(i.title)} 두 번 들어 있어요. 학점은 한 번만 인정돼요.` });
     seen.set(i.code, i);
   }
+  const skipBasic = r.goals?.skipMajorBasic === "1";
+  const skipGeneral = r.goals?.skipGeneralReq === "1";
   const have = new Set(courses.filter((i) => i.grade !== "F").map((i) => i.code));
   for (const z of ["t1", "t2"] as const) {
     const t = ix.tracks.get(z === "t1" ? r.track1 : r.track2);
@@ -195,6 +197,10 @@ export function check(ix: Index, r: Roadmap, now: string, s = summarize(ix, r)):
       const b = s.zones[z].parts[ty]!;
       const short = b.need - b.done - b.plan;
       if (short <= 0) continue;
+      if (ty === "전기" && skipBasic) {
+        out.push({ id: z + ty, level: "info", text: `${t.name} 전공기초: 구 교육과정 이수·면제로 자동 검사에서 뺐어요. 가사정표에서 확인하세요.` });
+        continue;
+      }
       const kind = ty === "전기" ? "전공기초" : "전공필수";
       const codes = t.courses.filter((o) => o.type === ty && !have.has(o.code)).map((o) => o.code);
       if (codes.length) out.push({ id: z + ty, level: "error", text: `${t.name} ${kind} ${short}학점이 모자라요.`, codes });
@@ -203,8 +209,12 @@ export function check(ix: Index, r: Roadmap, now: string, s = summarize(ix, r)):
     }
   }
   if (!r.track2 && !s.deep) out.push({ id: "t2", level: "info", text: "제2트랙을 아직 고르지 않았어요. 트랙 찾기에서 조합을 비교해 보세요." });
-  for (const [name, codes] of rules.requiredGeneral as [string, string[]][])
-    if (!codes.some((c) => have.has(c))) out.push({ id: "gen" + name, level: "warn", text: `교양필수 '${name}'${josa(name)} 빠졌어요.`, codes });
+  if (skipGeneral) {
+    out.push({ id: "gen-skip", level: "info", text: "2024학번 이후 교양필수: 구 교육과정 이수·면제로 자동 검사에서 뺐어요. 가사정표에서 확인하세요." });
+  } else {
+    for (const [name, codes] of rules.requiredGeneral as [string, string[]][])
+      if (!codes.some((c) => have.has(c))) out.push({ id: "gen" + name, level: "warn", text: `교양필수 '${name}'${josa(name)} 빠졌어요.`, codes });
+  }
   const areas = new Set(courses.map((i) => i.area).filter(Boolean));
   const sel = courses.filter((i) => s.zoneOf.get(i.id)?.type === "선필교" && !i.open);
   if (sel.length >= 4 && areas.size < rules.areasNeeded) out.push({ id: "area", level: "info", text: `선택필수교양은 5개 영역 중 4개 영역 이상을 들어야 해요. 지금 표시된 영역은 ${areas.size}개예요.`, items: sel.map((i) => i.id) });

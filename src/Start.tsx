@@ -64,12 +64,13 @@ export function Start() {
   const pick = (p: Partial<Answers>) => { const b = { ...a, ...p }; setA(b); clearTimeout(wait.current); wait.current = window.setTimeout(() => next(b), 320); };
   const pickTrack = (k: "t1" | "t2", id: string) => pick(k === "t1" ? { t1: id, later: false, p1: a.t1 === id ? a.p1 : "", ...(a.t2 === id ? { t2: "", p2: "" } : {}) } : { t2: id, p2: a.t2 === id ? a.p2 : "" });
 
-  const done = [...new Set([...s.record.map((i) => i.code).filter((c): c is string => !!c), ...a.takenCodes])];
+  const activeTaken = a.now === "1-1" ? [] : a.takenCodes;
+  const done = [...new Set([...s.record.map((i) => i.code).filter((c): c is string => !!c), ...activeTaken])];
   const careerQuery = [a.career.trim(), a.detail.trim()].filter(Boolean).join(" ");
   const narrowedLikes = useMemo(() => relevantInterests(ix, tags, a.career), [a.career]);
   const visibleLikes = showAllLikes ? tags.interests : narrowedLikes.items;
-  const list = useMemo(() => recommend(ix, tags, a.likes, careerQuery, done), [a.likes, careerQuery, s.record, a.takenCodes]);
-  const firm = useMemo(() => (step === "t1" || step === "t2" ? stability(ix, tags, a.likes, careerQuery, done, []) : new Map<string, number>()), [a.likes, careerQuery, s.record, a.takenCodes, step]);
+  const list = useMemo(() => recommend(ix, tags, a.likes, careerQuery, done), [a.likes, careerQuery, s.record, a.now, a.takenCodes]);
+  const firm = useMemo(() => (step === "t1" || step === "t2" ? stability(ix, tags, a.likes, careerQuery, done, []) : new Map<string, number>()), [a.likes, careerQuery, s.record, a.now, a.takenCodes, step]);
 
   const ask = (title: ReactNode, lead: ReactNode, body: ReactNode, foot?: ReactNode) => (
     <section className="ask" key={step}>
@@ -116,21 +117,23 @@ export function Start() {
       case "t1": return ask("첫 번째 트랙을 골라 주세요", list.length ? "답에 맞는 트랙을 먼저 모았어요. 다른 트랙도 아래에서 고를 수 있어요." : "단과대학을 누르면 트랙이 나와요.",
         <Options value={a.t1} list={list} firm={firm} onPick={(id) => pickTrack("t1", id)} />,
         <button className="btn quiet big" onClick={() => pick({ t1: "", t2: "", p1: "", p2: "", later: true })}>트랙은 나중에 정할게요</button>);
-      case "t2": { const dept = isDept(ix.tracks.get(a.t1)); return ask("두 번째 트랙은요?", dept ? `${trackName(a.t1)}만으로 심화전공 78학점을 채우는 길도 있어요. 제2트랙을 고르지 않아도 돼요.` : <><b>{trackName(a.t1)}</b>과 함께 들을 트랙을 고르거나, 제2트랙을 선택하지 않고 넘어갈 수 있어요.</>,
+      case "t2": { const dept = isDept(ix.tracks.get(a.t1)); return ask("두 번째 트랙은요?", dept ? `${trackName(a.t1)}만으로 심화전공 78학점을 채우는 길도 있어요. 제2트랙을 고르지 않아도 돼요.` : <><b>{trackName(a.t1)}</b>과 함께 들을 제2트랙이에요. 트랙은 2개를 골라 융합전공Ⅰ(39+39=78학점)으로 이수해요.</>,
         <>
-          <div className="t2-skip-box">
-            <button type="button" className={"opt rich t2-none"} aria-pressed={a.t2 === ""} onClick={() => pick({ t2: "", p2: "" })}>
-              <p><b>두 번째 트랙 선택 안 함</b> <span className="tag line">{dept ? "심화전공 78학점" : "단일·심화 진행"}</span></p>
-              <span>{dept ? `${trackName(a.t1)} 하나로 깊게 이수해요.` : `학교 행정 신청 시 제1·2트랙을 같은 트랙으로 중복 지정하거나, 9학점짜리 마이크로디그리(MD)를 가볍게 더할 수 있어요.`}</span>
-            </button>
-          </div>
+          {dept && (
+            <div className="t2-skip-box">
+              <button type="button" className={"opt rich t2-none"} aria-pressed={a.t2 === ""} onClick={() => pick({ t2: "", p2: "" })}>
+                <p><b>두 번째 트랙 선택 안 함</b> <span className="tag line">심화전공 78학점</span></p>
+                <span>{trackName(a.t1)} 하나로 깊게 이수해요.</span>
+              </button>
+            </div>
+          )}
           <Options value={a.t2} not={a.t1} firstTrackId={a.t1} list={list} firm={firm} onPick={(id) => pickTrack("t2", id)} />
           <details className="md-hint">
-            <summary>39학점 제2트랙 대신 9학점 MD(마이크로디그리)도 있어요</summary>
-            <p className="muted small">한성대는 융합형·현장연계형·대학공동형·현장심화형 마이크로디그리(MD), 내가그린학기, 진로탐색학점제, 부전공(21학점) 등 다양한 과정을 운영해요. 초안 화면과 ‘트랙 찾기 → MD·특별과정’에서 자세히 볼 수 있어요.</p>
+            <summary>제2트랙과 별도로 9학점 MD(마이크로디그리)를 추가로 들을 수 있어요</summary>
+            <p className="muted small">한성대 안내 기준 MD는 제2트랙을 대신하지 않고, 융합전공Ⅰ(39+39=78학점)에 9학점을 더하는(총 87학점) 소단위 과정이에요. 초안 화면과 ‘트랙 찾기 → MD·특별과정’에서 자세히 볼 수 있어요.</p>
           </details>
         </>,
-        <button className="btn quiet big" onClick={() => pick({ t2: "", p2: "" })}>나중에 정할게요</button>); }
+        <button className="btn quiet big" onClick={() => pick({ t2: "", p2: "" })}>{dept ? "나중에 정할게요" : "아직 못 정했어요"}</button>); }
       case "p1": case "p2": { const id = step === "p1" ? a.t1 : a.t2; return ask("어떤 쪽을 목표로 해요?", `학교가 ${trackName(id)}에 정해 둔 진로예요. 고르면 그 진로의 권장 과목부터 담아요.`,
         <div className="opts">{paths(id).map((p, i) => <button key={p.career} className="opt" style={nth(i)} aria-pressed={a[step] === p.career} onClick={() => pick({ [step]: p.career })}>{p.career}</button>)}</div>,
         <button className="btn quiet big" onClick={() => pick({ [step]: "" })}>아직 못 정했어요</button>); }
@@ -272,6 +275,7 @@ function TakenStep({ a, setA, head, onNext, onSkip }: { a: Answers; setA: (next:
   const [q, setQ] = useState("");
   const [showPaste, setShowPaste] = useState(false);
   const [pasteText, setPasteText] = useState("");
+  const [missed, setMissed] = useState<string[]>([]);
   const [ocrState, setOcrState] = useState<{ pct: number; label: string } | null>(null);
   const allCourses = useMemo(() => Object.entries(ix.catalog.courses).map(([code, c]) => ({ code, name: c.name, credits: c.credits })), []);
   const hits = useMemo(() => {
@@ -290,6 +294,7 @@ function TakenStep({ a, setA, head, onNext, onSkip }: { a: Answers; setA: (next:
   };
   const applyPasteText = (src: string) => {
     const res = parsePaste(ix, src, [], "1-1");
+    setMissed(res.missed);
     const valid = res.rows.filter((r): r is typeof r & { code: string } => !!r.code);
     if (!valid.length) { toast("과목을 찾지 못했어요. 과목 이름이나 코드가 들어 있는지 확인해 주세요."); return; }
     const nextMeta: Record<string, TakenMeta> = { ...(a.takenMeta ?? {}) };
@@ -298,8 +303,8 @@ function TakenStep({ a, setA, head, onNext, onSkip }: { a: Answers; setA: (next:
     }
     setA({ ...a, takenCodes: [...new Set([...a.takenCodes, ...valid.map((r) => r.code)])], takenMeta: nextMeta });
     setPasteText("");
-    setShowPaste(false);
-    toast(`${valid.length}과목을 실제 학기 기준으로 체크했어요.`);
+    if (!res.missed.length) setShowPaste(false);
+    toast(res.missed.length ? `${valid.length}과목 체크 · 찾지 못한 줄 ${res.missed.length}개` : `${valid.length}과목을 실제 학기 기준으로 체크했어요.`);
   };
   const readPaste = () => applyPasteText(pasteText);
   const onPasteImage = async (file?: File) => {
@@ -337,6 +342,12 @@ function TakenStep({ a, setA, head, onNext, onSkip }: { a: Answers; setA: (next:
             </div>
             <textarea rows={4} value={pasteText} onChange={(e) => setPasteText(e.target.value)} placeholder={"종합정보시스템 성적표를 복사해 붙여 넣으세요.\n예: 전필\t인공지능 수학\tY030004\t3\tA+"} />
             <div className="row"><button type="button" className="btn small main" disabled={!pasteText.trim() || !!ocrState} onClick={readPaste}>과목 찾기</button></div>
+            {missed.length > 0 && (
+              <details open>
+                <summary className="small muted">읽지 못한 줄 {missed.length}개 (직접 검색해 체크해 주세요)</summary>
+                <ul className="missed">{missed.map((m, k) => <li key={k}>{m}</li>)}</ul>
+              </details>
+            )}
           </div>
         ) : (
           <>
@@ -419,22 +430,33 @@ function TakenStep({ a, setA, head, onNext, onSkip }: { a: Answers; setA: (next:
 function Result({ a, steps, open, head }: { a: Answers; steps: Step[]; open: (s: Step) => void; head: Ref<HTMLHeadingElement> }) {
   const s = useStore();
   const [busy, setBusy] = useState(false);
-  const { t1, t2, p1, p2, now, career, detail, focus, areas, takenCodes, takenMeta, doneActs, skipGeneralReq, skipMajorBasic } = a;
+  const { t1, t2, p1, p2, now, career, detail, focus, areas } = a;
+  const isFreshman = now === "1-1";
+  const takenCodes = isFreshman ? [] : a.takenCodes;
+  const takenMeta = isFreshman ? undefined : a.takenMeta;
+  const doneActs = isFreshman ? [] : a.doneActs;
+  const skipGeneralReq = isFreshman ? false : a.skipGeneralReq;
+  const skipMajorBasic = isFreshman ? false : a.skipMajorBasic;
   const fullCareer = [career.trim(), detail.trim()].filter(Boolean).join(" · ");
   const syn = comboSynergy(ix.tracks.get(t1), ix.tracks.get(t2));
   const keepItems = useMemo(() => buildPriorItems(now, s.record, takenCodes, doneActs, takenMeta), [now, s.record, takenCodes, doneActs, takenMeta]);
   const feedback = useMemo(() => suggestCareersFromHistory(ix, tags, [...new Set([...s.record.map((i) => i.code).filter((c): c is string => !!c), ...takenCodes])], doneActs), [s.record, takenCodes, doneActs]);
   // 지난 학기 기록이 없으면 1학년부터 권장 과목으로 채워 두고, 성적을 넣은 뒤 다시 맞춘다
-  const guess = now !== "1-1" && !keepItems.some((i) => i.kind === "course") && !skipGeneralReq && !skipMajorBasic;
+  const guess = !isFreshman && !keepItems.some((i) => i.kind === "course") && !skipGeneralReq && !skipMajorBasic;
   const made = useMemo(() => (t1 ? safeDraft(ix, { track1: t1, track2: t2, career: fullCareer, path1: p1, path2: p2, now: guess ? "1-1" : now, keep: keepItems, focus, areas, skipGeneralReq, skipMajorBasic }) : null), [t1, t2, fullCareer, now, p1, p2, keepItems, focus, areas, skipGeneralReq, skipMajorBasic]);
   const items: Item[] = made?.items ?? [];
   const sum = useMemo(() => summarize(ix, { track1: t1, track2: t2, items }), [items]);
+  const totalPlanned = sum.total.done + sum.total.plan;
+  const missingCredits = Math.max(0, sum.total.need - totalPlanned);
   const make = async (blank: boolean) => {
     setBusy(true);
     try {
       await ensureSession(now);
       if (now !== s.now) setNow(now);
-      await createMap({ title: fullCareer || trackName(t1) || "내 로드맵", career: fullCareer, track1: t1, track2: t2, items: blank ? [] : items });
+      const goals: Record<string, string> = {};
+      if (skipGeneralReq) goals.skipGeneralReq = "1";
+      if (skipMajorBasic) goals.skipMajorBasic = "1";
+      await createMap({ title: fullCareer || trackName(t1) || "내 로드맵", career: fullCareer, track1: t1, track2: t2, items: blank ? [] : items, goals });
       if (!blank) track("초안 만들기");
       try { sessionStorage.removeItem(KEEP); } catch { /* 무시 */ }
       go("");
@@ -455,7 +477,7 @@ function Result({ a, steps, open, head }: { a: Answers; steps: Step[]; open: (s:
   const said: Partial<Record<Step, string>> = {
     career: career.trim() || "진로는 아직", likes: likesSummary || "세부 관심은 건너뜀", now: semName(now),
     taken: takenSummary || "이수 체크 건너뜀",
-    t1: trackName(t1) || "트랙은 나중에", p1: p1 || "목표 진로는 아직", t2: trackName(t2) || (isDept(ix.tracks.get(t1)) ? "심화전공 (제2트랙 없음)" : "제2트랙 선택 안 함"), p2: p2 || "목표 진로는 아직",
+    t1: trackName(t1) || "트랙은 나중에", p1: p1 || "목표 진로는 아직", t2: trackName(t2) || (isDept(ix.tracks.get(t1)) ? "심화전공 (제2트랙 없음)" : "아직 못 정했어요"), p2: p2 || "목표 진로는 아직",
     balance: balanceSummary,
   };
   const n = (st: string) => made?.rules.filter((r) => r.status === st).length ?? 0;
@@ -466,7 +488,12 @@ function Result({ a, steps, open, head }: { a: Answers; steps: Step[]; open: (s:
   ];
   return (
     <section className="ask result">
-      <h1 ref={head} tabIndex={-1}>{made?.ok ? "4년 계획 초안이 나왔어요" : t1 ? "초안을 보여 드리지 못했어요" : "트랙은 나중에 정해도 돼요"}</h1>
+      <h1 ref={head} tabIndex={-1}>{made?.ok ? (missingCredits > 0 ? "남은 학기 초안이 나왔어요" : "4년 계획 초안이 나왔어요") : t1 ? "초안을 보여 드리지 못했어요" : "트랙은 나중에 정해도 돼요"}</h1>
+      {made?.ok && missingCredits > 0 && (
+        <p className="note warn-banner">
+          <b>지난 학기 확인 필요:</b> 졸업 {sum.total.need}학점 중 <b>{missingCredits}학점이 비어 있어요.</b> 체크하지 않은 이전 학기 이수 과목이 있다면 시작한 뒤 <b>‘성적 붙여넣기’</b>로 채워 주세요.
+        </p>
+      )}
       <div className="said"><span className="muted small">내 답 · 누르면 바꿀 수 있어요</span><div className="opts wrap">{steps.filter((x) => said[x]).map((x, i) => <button key={x} className="opt-chip" style={nth(i)} onClick={() => open(x)} aria-label={`${NAME[x]}: ${said[x]}. 바꾸기`}>{said[x]}</button>)}</div></div>
       {syn && <p className="note syn-box"><b>{syn.kind}</b> · {trackName(t1)} + {trackName(t2)} — {syn.note}</p>}
       {(feedback.tracks.length > 0 || feedback.activityTips.length > 0) && (
