@@ -15,7 +15,7 @@
     "seed:demo": "node server/seed.ts",
     "load": "node test/load.ts",
     "bench": "node test/bench.ts",
-    "catalog": "python3 tools/build_catalog.py --refresh"
+    "catalog": "python3 tools/build_catalog.py --refresh && python3 tools/apply_timetable.py"
   },
   "devDependencies": {
     "@types/node": "^26.6.12",

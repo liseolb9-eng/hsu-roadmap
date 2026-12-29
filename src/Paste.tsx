@@ -44,7 +44,7 @@ export function Paste({ map, onClose }: { map: SavedMap; onClose: () => void }) 
       // 성적이 들어온 마지막 학기 다음부터 다시 짠다
       const last = Math.max(...picked.map((r) => SEMS.indexOf(r.sem)));
       const from = SEMS[Math.min(7, Math.max(SEMS.indexOf(now), last + 1))];
-      items = draft(ix, { track1: map.track1, track2: map.track2, career: map.career, now: from, keep: items });
+      items = draft(ix, { track1: map.track1, track2: map.track2, career: map.career, now: from, keep: items, skipGeneralReq: map.goals?.skipGeneralReq === "1", skipMajorBasic: map.goals?.skipMajorBasic === "1" });
       if (from !== now) setNow(from);
     }
     setItems(items, `${picked.length}과목을 이수내역에 넣었어요.`);

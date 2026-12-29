@@ -29,7 +29,8 @@ export function pickCourses(ix: Index, t: Track, need: Record<string, number>, c
   };
   // 교직 이수자용·장기현장실습(IPP) 참여자용 과목은 해당하는 학생만 듣는 과목이라 초안에서는 맨 뒤로 보낸다
   const special = (o: Offer) => /교재연구|교육론|논리 및 논술|논리 논술|\(IPP\)|교직/.test(ix.course(o.code).name) && !core.has(o.code);
-  const score = (o: Offer) => (special(o) ? -5 : 0) + (core.has(o.code) ? 4 : 0) + (plus.has(o.code) ? 2 : 0) + (words.some((w) => ix.course(o.code).name.includes(w)) ? 1 : 0);
+  // 최근 2년 동안 열린 기록이 없는 전공선택은 없어졌을 수 있어 되도록 고르지 않는다. 필수는 새 교육과정일 수 있어 그대로 둔다
+  const score = (o: Offer) => (special(o) ? -5 : 0) - (o.type === "전선" && ix.unseen(o.code) ? 6 : 0) + (core.has(o.code) ? 4 : 0) + (plus.has(o.code) ? 2 : 0) + (words.some((w) => ix.course(o.code).name.includes(w)) ? 1 : 0);
   const byScore = (a: Offer, b: Offer) => score(b) - score(a) || a.slots[0].localeCompare(b.slots[0]);
   const of = (ty: CourseType) => t.courses.filter((o) => o.type === ty).sort(byScore);
   for (const o of of("전기")) if (got.전기 < need.전기) add(o);

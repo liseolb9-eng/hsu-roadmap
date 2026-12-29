@@ -21,7 +21,7 @@ export function Rules({ list }: { list: Rule[] }) {
 /** 한 줄 요약을 누르면 검사 항목과 규정 출처가 펼쳐진다 */
 export function RulesBox({ list }: { list: Rule[] }) {
   const n = (st: Rule["status"]) => list.filter((r) => r.status === st).length;
-  return <details className="rules-box"><summary>자동 검사 {n("pass")}개 통과{n("fail") > 0 && ` · 맞지 않는 것 ${n("fail")}개`}{n("ask") > 0 && ` · 직접 확인할 것 ${n("ask")}개`}</summary><Rules list={list} /></details>;
+  return <details className={"rules-box" + (n("fail") ? " has-bad" : "")}><summary>자동 검사 {n("pass")}개 통과{n("fail") > 0 && ` · 맞지 않는 것 ${n("fail")}개`}{n("ask") > 0 && ` · 직접 확인할 것 ${n("ask")}개`}</summary><Rules list={list} /></details>;
 }
 export function Verify({ map, onClose }: { map: SavedMap; onClose: () => void }) {
   return (

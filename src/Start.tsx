@@ -3,13 +3,15 @@ import { isDept, rules, summarize } from "../shared/plan.ts";
 import { parsePaste } from "../shared/paste.ts";
 import { readTranscriptImage } from "./ocr.ts";
 import type { CreditFocus } from "../shared/draft.ts";
-import { TRIALS, comboSynergy, recommend, relevantInterests, stability, suggestCareersFromHistory, type Match } from "../shared/recommend.ts";
+import { TRIALS, comboSynergy, recommend, relevantInterests, stability, suggestCareersFromHistory, type Match, gradesOf } from "../shared/recommend.ts";
 import { SEMS, semName, type Item, type Zone } from "../shared/types.ts";
 import { activities, createMap, ensureSession, ix, newId, setNow, tags, toast, track, trackName, useStore } from "./store.ts";
 import { CreditBar } from "./CreditBar.tsx";
 import { RulesBox } from "./Guard.tsx";
 import { Programs } from "./Programs.tsx";
 import { safeDraft } from "../shared/safe.ts";
+import { canFirst, unitOf } from "../shared/trackrules.ts";
+import { UnitSelect } from "./Weave.tsx";
 import { Rail, go, useRoute } from "./ui.tsx";
 
 export function PathPick({ id, value, onChange }: { id: string; value: string; onChange: (v: string) => void }) {
@@ -23,7 +25,7 @@ export function PathPick({ id, value, onChange }: { id: string; value: string; o
 }
 
 interface TakenMeta { title: string; credits: number; sem: string; grade?: string; zone?: Zone }
-interface Answers { career: string; likes: string[]; detail: string; now: string; takenCodes: string[]; takenMeta?: Record<string, TakenMeta>; doneActs: string[]; skipGeneralReq: boolean; skipMajorBasic: boolean; t1: string; t2: string; p1: string; p2: string; later: boolean; focus: CreditFocus; areas: string[] }
+interface Answers { career: string; likes: string[]; detail: string; now: string; takenCodes: string[]; takenMeta?: Record<string, TakenMeta>; unit?: string; doneActs: string[]; skipGeneralReq: boolean; skipMajorBasic: boolean; t1: string; t2: string; p1: string; p2: string; later: boolean; focus: CreditFocus; areas: string[] }
 type Step = "hello" | "career" | "likes" | "now" | "taken" | "t1" | "p1" | "t2" | "p2" | "balance" | "done";
 const NAME: Record<Step, string> = { hello: "시작", career: "희망 진로", likes: "세부 관심", now: "지금 학기", taken: "들은 수업·활동", t1: "첫 번째 트랙", p1: "목표 진로", t2: "두 번째 트랙", p2: "목표 진로", balance: "남은 21학점", done: "4년 계획" };
 const FOCUS_OPTS: { id: CreditFocus; title: string; desc: string }[] = [
@@ -65,12 +67,13 @@ export function Start() {
   const pickTrack = (k: "t1" | "t2", id: string) => pick(k === "t1" ? { t1: id, later: false, p1: a.t1 === id ? a.p1 : "", ...(a.t2 === id ? { t2: "", p2: "" } : {}) } : { t2: id, p2: a.t2 === id ? a.p2 : "" });
 
   const activeTaken = a.now === "1-1" ? [] : a.takenCodes;
-  const done = [...new Set([...s.record.map((i) => i.code).filter((c): c is string => !!c), ...activeTaken])];
+  const done = [...new Set([...s.record.filter((i) => i.grade !== "F").map((i) => i.code).filter((c): c is string => !!c), ...activeTaken])];
+  const grades = gradesOf([...s.record, ...activeTaken.flatMap((code) => { const m = a.takenMeta?.[code]; return m?.grade ? [{ kind: "course" as const, done: true, code, credits: m.credits, sem: m.sem, grade: m.grade }] : []; })]);
   const careerQuery = [a.career.trim(), a.detail.trim()].filter(Boolean).join(" ");
   const narrowedLikes = useMemo(() => relevantInterests(ix, tags, a.career), [a.career]);
   const visibleLikes = showAllLikes ? tags.interests : narrowedLikes.items;
-  const list = useMemo(() => recommend(ix, tags, a.likes, careerQuery, done), [a.likes, careerQuery, s.record, a.now, a.takenCodes]);
-  const firm = useMemo(() => (step === "t1" || step === "t2" ? stability(ix, tags, a.likes, careerQuery, done, []) : new Map<string, number>()), [a.likes, careerQuery, s.record, a.now, a.takenCodes, step]);
+  const list = useMemo(() => recommend(ix, tags, a.likes, careerQuery, done, [], undefined, grades), [a.likes, careerQuery, s.record, a.now, a.takenCodes, a.takenMeta]);
+  const firm = useMemo(() => (step === "t1" || step === "t2" ? stability(ix, tags, a.likes, careerQuery, done, [], grades) : new Map<string, number>()), [a.likes, careerQuery, s.record, a.now, a.takenCodes, a.takenMeta, step]);
 
   const ask = (title: ReactNode, lead: ReactNode, body: ReactNode, foot?: ReactNode) => (
     <section className="ask" key={step}>
@@ -115,7 +118,8 @@ export function Start() {
         <div className="opts sems">{SEMS.map((x, i) => <button key={x} className="opt" style={nth(i)} aria-pressed={a.now === x} onClick={() => pick({ now: x })}>{semName(x)}</button>)}</div>);
       case "taken": return <TakenStep a={a} setA={setA} head={head} onNext={() => next()} onSkip={() => { const b = { ...a, takenCodes: [], doneActs: [] }; setA(b); next(b); }} />;
       case "t1": return ask("첫 번째 트랙을 골라 주세요", list.length ? "답에 맞는 트랙을 먼저 모았어요. 다른 트랙도 아래에서 고를 수 있어요." : "단과대학을 누르면 트랙이 나와요.",
-        <Options value={a.t1} list={list} firm={firm} onPick={(id) => pickTrack("t1", id)} />,
+        <><label className="field unit-pick">어디로 입학했나요?<UnitSelect value={a.unit ?? ""} onChange={(unit) => setA({ ...a, unit })} /></label>{a.unit && <p className="muted small">제1트랙은 입학한 곳에서만 고를 수 있어 {unitOf(a.unit)?.name}에서 고를 수 있는 트랙만 보여 드려요.</p>}
+        <Options value={a.t1} unit={a.unit} list={list} firm={firm} onPick={(id) => pickTrack("t1", id)} /></>,
         <button className="btn quiet big" onClick={() => pick({ t1: "", t2: "", p1: "", p2: "", later: true })}>트랙은 나중에 정할게요</button>);
       case "t2": { const dept = isDept(ix.tracks.get(a.t1)); return ask("두 번째 트랙은요?", dept ? `${trackName(a.t1)}만으로 심화전공 78학점을 채우는 길도 있어요. 제2트랙을 고르지 않아도 돼요.` : <><b>{trackName(a.t1)}</b>과 함께 들을 제2트랙이에요. 트랙은 2개를 골라 융합전공Ⅰ(39+39=78학점)으로 이수해요.</>,
         <>
@@ -197,15 +201,15 @@ function Hello({ head, onStart }: { head: Ref<HTMLHeadingElement>; onStart: () =
   );
 }
 
-function Options({ value, not, firstTrackId, list, firm, onPick }: { value: string; not?: string; firstTrackId?: string; list: Match[]; firm: Map<string, number>; onPick: (id: string) => void }) {
+function Options({ value, not, unit, firstTrackId, list, firm, onPick }: { value: string; unit?: string; not?: string; firstTrackId?: string; list: Match[]; firm: Map<string, number>; onPick: (id: string) => void }) {
   const firstTrack = firstTrackId ? ix.tracks.get(firstTrackId) : undefined;
   const [mode, setMode] = useState<"all" | "deep" | "fuse">("all");
   const pool = list.filter((m) => {
-    if (m.track.id === not) return false;
+    if (m.track.id === not || !canFirst(unit, m.track.id)) return false;
     if (!firstTrack || mode === "all") return true;
     return mode === "deep" ? m.track.college === firstTrack.college : m.track.college !== firstTrack.college;
   });
-  const top = pool.slice(0, 4), all = ix.catalog.tracks;
+  const top = pool.slice(0, 4), all = ix.catalog.tracks.filter((t) => canFirst(unit, t.id));
   const hidden = value && !top.some((m) => m.track.id === value) ? ix.tracks.get(value)?.college ?? "" : "";
   const [col, setCol] = useState(hidden);
   return (
@@ -456,6 +460,7 @@ function Result({ a, steps, open, head }: { a: Answers; steps: Step[]; open: (s:
       const goals: Record<string, string> = {};
       if (skipGeneralReq) goals.skipGeneralReq = "1";
       if (skipMajorBasic) goals.skipMajorBasic = "1";
+      if (a.unit) goals.unit = a.unit;
       await createMap({ title: fullCareer || trackName(t1) || "내 로드맵", career: fullCareer, track1: t1, track2: t2, items: blank ? [] : items, goals });
       if (!blank) track("초안 만들기");
       try { sessionStorage.removeItem(KEEP); } catch { /* 무시 */ }

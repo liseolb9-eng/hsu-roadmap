@@ -1,7 +1,10 @@
 import rules from "../data/rules.json" with { type: "json" };
 import { SEMS, semName, type Catalog, type CourseType, type Item, type Offer, type Roadmap, type Track, type Zone } from "./types.ts";
 
+import trackRules from "../data/track-rules.json" with { type: "json" };
+
 export { rules };
+const basicShared = (a: string, b: string) => trackRules.sameBasic.some((p) => p.includes(a) && p.includes(b));
 export const GRADES = rules.grades as Record<string, number>;
 const MAJOR: CourseType[] = ["전기", "전필", "전선"];
 const GENERAL: CourseType[] = ["교필", "선필교", "일교"];
@@ -28,6 +31,10 @@ export class Index {
     this.anySlots.set(o.code, s);
   }
   offer(track: string, code?: string) { return code ? this.offers.get(track)?.get(code) : undefined; }
+  /** 선택필수교양 영역. 학교 시간표에서 확인된 값이 먼저고, 없으면 학생이 고른 값 */
+  area(i: Pick<Item, "code" | "area">) { return (i.code && this.general.get(i.code)?.area) || i.area; }
+  /** 최근 2년 시간표에 한 번도 없던 과목인지. 시간표를 모르면 false */
+  unseen(code?: string) { return !!code && !!this.catalog.timetable && !!this.course(code) && !this.course(code).open?.length; }
   course(code: string) { return this.catalog.courses[code]; }
   /** 이 과목이 열리는 학기(1 또는 2). 모르면 빈 배열 */
   terms(code?: string) { return code ? [...new Set([...(this.anySlots.get(code) ?? [])].map((s) => s[2]))].sort() : []; }
@@ -205,7 +212,7 @@ export function check(ix: Index, r: Roadmap, now: string, s = summarize(ix, r)):
       const codes = t.courses.filter((o) => o.type === ty && !have.has(o.code)).map((o) => o.code);
       if (codes.length) out.push({ id: z + ty, level: "error", text: `${t.name} ${kind} ${short}학점이 모자라요.`, codes });
       // 목록에 있는 과목을 모두 담아도 모자라는 경우: 두 트랙의 기초가 같은 과목이거나 학교 표에 과목이 덜 올라온 트랙
-      else out.push({ id: z + ty, level: "info", text: `${t.name} ${kind} 과목을 모두 담았지만 ${short}학점이 비어요. ${t.courses.some((o) => o.type === ty && s.zoneOf.size && r.items.some((i) => i.code === o.code && s.zoneOf.get(i.id)?.zone !== z)) ? "다른 트랙과 같은 과목이라 한 번만 세었어요." : "학교 과목표에 올라온 과목이 적어요."} 대체 과목은 학과에 확인하세요.` });
+      else out.push({ id: z + ty, level: "info", text: ty === "전기" && basicShared(r.track1, r.track2) ? `${t.name}은 다른 트랙과 전공기초가 같아 0학점이어도 정상이에요. 전공 합계 78학점은 그대로 채워야 해요.` : `${t.name} ${kind} 과목을 모두 담았지만 ${short}학점이 비어요. ${t.courses.some((o) => o.type === ty && s.zoneOf.size && r.items.some((i) => i.code === o.code && s.zoneOf.get(i.id)?.zone !== z)) ? "다른 트랙과 같은 과목이라 한 번만 세었어요." : "학교 과목표에 올라온 과목이 적어요."} 대체 과목은 학과에 확인하세요.` });
     }
   }
   if (!r.track2 && !s.deep) out.push({ id: "t2", level: "info", text: "제2트랙을 아직 고르지 않았어요. 트랙 찾기에서 조합을 비교해 보세요." });
@@ -215,7 +222,7 @@ export function check(ix: Index, r: Roadmap, now: string, s = summarize(ix, r)):
     for (const [name, codes] of rules.requiredGeneral as [string, string[]][])
       if (!codes.some((c) => have.has(c))) out.push({ id: "gen" + name, level: "warn", text: `교양필수 '${name}'${josa(name)} 빠졌어요.`, codes });
   }
-  const areas = new Set(courses.map((i) => i.area).filter(Boolean));
+  const areas = new Set(courses.filter((i) => i.grade !== "F").map((i) => ix.area(i)).filter(Boolean));
   const sel = courses.filter((i) => s.zoneOf.get(i.id)?.type === "선필교" && !i.open);
   if (sel.length >= 4 && areas.size < rules.areasNeeded) out.push({ id: "area", level: "info", text: `선택필수교양은 5개 영역 중 4개 영역 이상을 들어야 해요. 지금 표시된 영역은 ${areas.size}개예요.`, items: sel.map((i) => i.id) });
   const left = s.total.need - s.total.done - s.total.plan;

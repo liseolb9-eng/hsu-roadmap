@@ -2,16 +2,18 @@ export type CourseType = "전기" | "전필" | "전선" | "교필" | "선필교"
 export type Zone = "t1" | "t2" | "gen" | "free";
 export type Kind = "course" | "extra" | "system" | "external";
 
-export interface Offer { code: string; type: CourseType; slots: string[] }
+export interface Offer { code: string; type: CourseType; slots: string[]; /** 선택필수교양 영역 */ area?: string }
 export interface Module { id: string; name: string; kind: string; topics: string[]; courses: string[] }
 export interface Path { career: string; core: string[]; plus: string[] }
 export interface Track {
-  id: string; name: string; college: string; source: "table" | "image" | "none"; url: string;
+  id: string; name: string; college: string; source: "table" | "image" | "timetable" | "none"; url: string;
   jobs: string[]; certs: string[]; courses: Offer[]; modules: Module[]; paths: Path[];
 }
 export interface Catalog {
   updated: string; colleges: Record<string, string>;
-  courses: Record<string, { name: string; credits: number }>; general: Offer[]; tracks: Track[];
+  /** open: 최근 2년 시간표에서 실제로 열린 학기 */
+  courses: Record<string, { name: string; credits: number; open?: string[] }>;
+  timetable?: { collected: string; url: string; terms: string[] }; general: Offer[]; tracks: Track[];
 }
 
 export interface Item {

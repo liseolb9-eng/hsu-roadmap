@@ -6,12 +6,13 @@ import { Index } from "../shared/plan.ts";
 import { newId } from "../shared/draft.ts";
 import { emptyNote, mergeNote, noteKey, type Note } from "../shared/note.ts";
 import type { Tags } from "../shared/recommend.ts";
+import type { Activity } from "../shared/activity.ts";
 import { SEMS, type Catalog, type Item, type Roadmap } from "../shared/types.ts";
 
 export const ix = new Index(catalogJson as unknown as Catalog);
 export const tags = interestsJson as unknown as Tags;
 export interface SpecialProgram { id: string; category: string; name: string; badge: string; when: string; summary: string; example?: string; url?: string }
-export const activities = activitiesJson as { source: string; extras: { name: string; area: string; points?: number }[]; systems: { name: string; note: string }[]; external: string[]; programs?: SpecialProgram[] };
+export const activities = activitiesJson as { source: string; portal: { url: string; checked: string; view: string }; competencies: string[]; extras: Activity[]; systems: { name: string; note: string }[]; external: string[]; programs?: SpecialProgram[] };
 export const trackName = (id: string) => ix.tracks.get(id)?.name ?? "";
 export const pairName = (r: { track1: string; track2: string }) => [trackName(r.track1), trackName(r.track2)].filter(Boolean).join(" + ") || "트랙 미정";
 
