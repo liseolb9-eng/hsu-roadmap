@@ -6,8 +6,9 @@ export interface PasteRow { code?: string; title: string; credits: number; grade
 const norm = (s: string) => s.replace(/[\s·・\-_/()（）&,.:]/g, "").toLowerCase();
 
 const CAT_RE = /^(교필|선필교|일교|전기|전필|전선|일선|교선|융선)$/;
-const CODE_RE = /\b([A-Z][A-Z0-9]{1,3}\d{4})\b/;
-const HEADER_RE = /(20\d\d)\s*(?:학년도|년도|년|[-./])?\s*[-./]?\s*(?:제\s*)?([12])\s*(?:학기|$|\s)/;
+const CODE_RE = /\b((?:[A-Z][A-Z0-9]{1,3}\d{4}|[A-Z]\d{2}[A-Z]\d{3}))\b/;
+// 과목 코드(예: V020001) 속의 숫자를 "2000년 1학기"로 읽지 않게, 앞에 글자나 숫자가 붙은 것은 뺀다
+const HEADER_RE = /(?<![A-Za-z\d])(20\d\d)\s*(?:학년도|년도|년|[-./])?\s*[-./]?\s*(?:제\s*)?([12])\s*(?:학기|$|\s)/;
 const SUMMARY_RE = /^(구분|교과명|신청학점|취득학점|평점총계|평균평점|백분위|학기별|누계)\b/;
 
 /** OCR이 숫자 0을 알파벳 O로 잘못 읽은 성적을 보정한다 */
@@ -22,6 +23,31 @@ function zoneOfCategory(cat?: string): Zone | undefined {
   if (cat === "교필" || cat === "선필교" || cat === "일교" || cat === "교선") return "gen";
   if (cat === "일선") return "free";
   return undefined;
+}
+
+/** 두 글자씩 겹치는 비율(0~1). 이미지에서 잘못 읽은 과목 이름을 견줄 때 쓴다 */
+function alike(a: string, b: string): number {
+  const two = (s: string) => new Set(Array.from({ length: Math.max(0, s.length - 1) }, (_, i) => s.slice(i, i + 2))), x = two(norm(a)), y = two(norm(b));
+  return x.size + y.size ? (2 * [...x].filter((t) => y.has(t)).length) / (x.size + y.size) : 0;
+}
+/**
+ * 이미지에서 읽은 글을 붙여넣기와 같은 모양으로 다듬는다. 모양이 비슷한 글자(0과 O, V와 \/, B와 8)를 바로잡되,
+ * 코드는 학교 과목표에 실제로 있는 것과 맞을 때만 고친다. 확실하지 않으면 그대로 두어 '찾지 못한 줄'로 보여 준다.
+ */
+export function tidyOcr(ix: Index, text: string): string {
+  const codes = Object.keys(ix.catalog.courses);
+  return text.split(/\r?\n/).map((raw) => {
+    const m = /^(.*?)[\s_|]+([A-Z0-9]{6,9})[\s_|ㅣ。.,]+(\d)[\s_|ㅣ。.,]+(\S{1,2})\s*$/.exec(raw.replace(/\\\//g, "V").replace(/[“”"'`]/g, ""));
+    if (!m) return raw;
+    const [, title, read, credits] = m, tail = read.slice(-4).replace(/O/g, "0").replace(/[Il]/g, "1"), fixed = read.slice(0, -4) + tail;
+    let code = [read, fixed, read.replace("O0", "0")].find((c) => ix.course(c));
+    if (!code) {
+      const near = codes.filter((c) => c.endsWith(tail)).map((c) => ({ c, s: alike(title, ix.course(c).name) })).sort((a, b) => b.s - a.s);
+      if (near[0]?.s >= 0.4 && near[0].s - (near[1]?.s ?? 0) >= 0.2) code = near[0].c;
+    }
+    const grade = m[4].toUpperCase().replace(/^8/, "B").replace(/^\(/, "C").replace(/^([ABCD])[OQ]$/, "$10");
+    return [title.replace(/[\s_|]+/g, " ").trim() || "?", code ?? read, credits, grade].join("\t");
+  }).join("\n");
 }
 
 /**
@@ -44,7 +70,7 @@ function parseStructuredLine(line: string): { category?: string; title: string; 
     }
   }
   // 공백 구분(OCR 결과 등): [구분] 과목명 교과코드 학점 성적
-  const m = /^(?:(교필|선필교|일교|전기|전필|전선|일선|교선|융선)\s+)?(.+?)\s+([A-Z][A-Z0-9]{1,3}\d{4})\s+(\d{1,2})\s+(A\+|A[0O]|B\+|B[0O]|C\+|C[0O]|D\+|D[0O]|F|P)\b/i.exec(line);
+  const m = /^(?:(교필|선필교|일교|전기|전필|전선|일선|교선|융선)\s+)?(.+?)\s+((?:[A-Z][A-Z0-9]{1,3}\d{4}|[A-Z]\d{2}[A-Z]\d{3}))\s+(\d{1,2})\s+(A\+|A[0O]|B\+|B[0O]|C\+|C[0O]|D\+|D[0O]|F|P)\b/i.exec(line);
   if (m) {
     const credits = Number(m[4]);
     if (credits > 0 && credits <= 12) {
@@ -86,7 +112,7 @@ export function parsePaste(ix: Index, text: string, tracks: string[], startSem =
     }
 
     const structured = parseStructuredLine(line);
-    const rawCode = structured?.code ?? (line.toUpperCase().match(/\b[A-Z][A-Z0-9]{1,3}\d{4}\b/g) ?? [])[0];
+    const rawCode = structured?.code ?? (line.toUpperCase().match(/\b(?:[A-Z][A-Z0-9]{1,3}\d{4}|[A-Z]\d{2}[A-Z]\d{3})\b/g) ?? [])[0];
     const catalogCode = rawCode && ix.course(rawCode) ? rawCode : undefined;
     const flat = norm(line);
     const nameMatch = byName.get(names.find((n) => n.length >= 3 && flat.includes(n)) ?? "");

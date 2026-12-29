@@ -1,6 +1,6 @@
 import { useEffect, useMemo, useRef, useState, type CSSProperties, type ReactNode, type Ref } from "react";
 import { isDept, rules, summarize } from "../shared/plan.ts";
-import { parsePaste } from "../shared/paste.ts";
+import { parsePaste, tidyOcr } from "../shared/paste.ts";
 import { readTranscriptImage } from "./ocr.ts";
 import type { CreditFocus } from "../shared/draft.ts";
 import { TRIALS, comboSynergy, recommend, relevantInterests, stability, suggestCareersFromHistory, type Match, gradesOf } from "../shared/recommend.ts";
@@ -315,7 +315,7 @@ function TakenStep({ a, setA, head, onNext, onSkip }: { a: Answers; setA: (next:
     if (!file) return;
     setOcrState({ pct: 5, label: "문자 인식 준비 중…" });
     try {
-      const extracted = await readTranscriptImage(file, (pct, label) => setOcrState({ pct, label }));
+      const extracted = tidyOcr(ix, await readTranscriptImage(file, (pct, label) => setOcrState({ pct, label })));
       setPasteText(extracted);
       if (extracted.trim()) applyPasteText(extracted);
       else toast("이미지에서 글자를 찾지 못했어요.");
@@ -374,7 +374,7 @@ function TakenStep({ a, setA, head, onNext, onSkip }: { a: Answers; setA: (next:
           <div className="picked-tags">
             {a.takenCodes.slice(0, 12).map((code) => (
               <button key={code} type="button" className="tag-remove" onClick={() => toggleCode(code)} aria-label={`${ix.course(code)?.name ?? code} 빼기`}>
-                {ix.course(code)?.name ?? code} ×
+                {ix.course(code)?.name ?? code}{a.takenMeta?.[code]?.grade && ` ${a.takenMeta[code].grade}`} ×
               </button>
             ))}
             {a.takenCodes.length > 12 && <span className="muted small">외 {a.takenCodes.length - 12}과목</span>}
