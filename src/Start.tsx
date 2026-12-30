@@ -26,9 +26,10 @@ export function PathPick({ id, value, onChange }: { id: string; value: string; o
 }
 
 interface TakenMeta { title: string; credits: number; sem: string; grade?: string; zone?: Zone }
-interface Answers { career: string; likes: string[]; detail: string; now: string; takenCodes: string[]; takenMeta?: Record<string, TakenMeta>; unit?: string; doneActs: string[]; skipGeneralReq: boolean; skipMajorBasic: boolean; t1: string; t2: string; p1: string; p2: string; later: boolean; focus: CreditFocus; areas: string[] }
-type Step = "hello" | "career" | "likes" | "now" | "taken" | "t1" | "p1" | "t2" | "p2" | "balance" | "done";
-const NAME: Record<Step, string> = { hello: "시작", career: "희망 진로", likes: "세부 관심", now: "지금 학기", taken: "들은 수업·활동", t1: "첫 번째 트랙", p1: "목표 진로", t2: "두 번째 트랙", p2: "목표 진로", balance: "남은 21학점", done: "4년 계획" };
+type TrackMode = "roadmap" | "explore";
+interface Answers { career: string; likes: string[]; detail: string; now: string; mode?: TrackMode; takenCodes: string[]; takenMeta?: Record<string, TakenMeta>; unit?: string; doneActs: string[]; skipGeneralReq: boolean; skipMajorBasic: boolean; t1: string; t2: string; p1: string; p2: string; later: boolean; focus: CreditFocus; areas: string[] }
+type Step = "hello" | "now" | "unit" | "mode" | "taken" | "career" | "likes" | "t1" | "p1" | "t2" | "p2" | "balance" | "done";
+const NAME: Record<Step, string> = { hello: "시작", now: "지금 학기", unit: "입학 모집단위", mode: "진행 방향", taken: "들은 수업·활동", career: "희망 진로", likes: "세부 관심", t1: "첫 번째 트랙", p1: "목표 진로", t2: "두 번째 트랙", p2: "목표 진로", balance: "남은 21학점", done: "4년 계획" };
 const FOCUS_OPTS: { id: CreditFocus; title: string; desc: string }[] = [
   { id: "major", title: "전공 더 깊게 듣기", desc: "남는 21학점에 관심 트랙 전공선택·실습·프로젝트 과목을 더 채워요." },
   { id: "general", title: "교양·타 분야 폭넓게", desc: "관심 있는 선택필수교양 영역이나 다른 단과대 입문 과목으로 넓게 채워요." },
@@ -38,8 +39,22 @@ const FOCUS_OPTS: { id: CreditFocus; title: string; desc: string }[] = [
 const JOBS = ["데이터 분석가", "AI 엔지니어", "보안 엔지니어", "웹/앱 개발자", "UX/UI 디자이너", "게임 디자이너", "마케터", "공무원", "회계사", "큐레이터", "한국어 교사", "영상·콘텐츠 PD"];
 const KEEP = "roadmap.start";
 const paths = (id: string) => ix.tracks.get(id)?.paths ?? [];
-/** 답에 따라 물어볼 것이 달라진다. 목표 진로는 학교가 진로별 과목을 정해 둔 트랙에서만 묻는다 */
-const stepsOf = (a: Answers, first: boolean): Step[] => [...(first ? ["hello" as const] : []), "career", "likes", "now", ...(a.now && a.now !== "1-1" ? ["taken" as const] : []), "t1", ...(paths(a.t1).length ? ["p1" as const] : []), ...(a.later ? [] : ["t2" as const]), ...(paths(a.t2).length ? ["p2" as const] : []), "balance", "done"];
+/** 학년·학기와 진행 방향에 따라 질문 순서가 달라진다.
+ *  - 1학년(1-1, 1-2): 트랙 추천 중심 (입학 모집단위 → 관심·진로 → 트랙 선택)
+ *  - 2학년 이상: 현재 트랙 진로 로드맵 vs 트랙 변경·탐색으로 분기 */
+const stepsOf = (a: Answers, first: boolean): Step[] => {
+  const head: Step[] = [...(first ? ["hello" as const] : []), "now"];
+  const isFirstYear = a.now === "1-1" || a.now === "1-2";
+  const trackSteps: Step[] = ["t1", ...(paths(a.t1).length ? ["p1" as const] : []), ...(a.later ? [] : ["t2" as const]), ...(paths(a.t2).length ? ["p2" as const] : [])];
+  if (!a.now) return [...head, "unit", "career", "likes", ...trackSteps, "balance", "done"];
+  if (isFirstYear) {
+    return [...head, "unit", ...(a.now === "1-2" ? ["taken" as const] : []), "career", "likes", ...trackSteps, "balance", "done"];
+  }
+  if (a.mode === "roadmap") {
+    return [...head, "mode", "taken", ...trackSteps, "career", "likes", "balance", "done"];
+  }
+  return [...head, "mode", "taken", "career", "likes", ...trackSteps, "balance", "done"];
+};
 const saved = (): Partial<Answers> => { try { return JSON.parse(sessionStorage.getItem(KEEP) ?? "{}"); } catch { return {}; } };
 const nth = (i: number) => ({ "--i": i }) as CSSProperties;
 
@@ -53,9 +68,15 @@ export function Start() {
     return { career: "", likes: [], detail: "", now: s.phase === "ready" ? s.now : "", takenCodes: recCodes, doneActs: [], skipGeneralReq: false, skipMajorBasic: false, t1: "", t2: "", p1: "", p2: "", later: false, focus: "balance", areas: [], ...saved(), ...(q.get("a") ? { t1: q.get("a")!, t2: q.get("b") ?? "", p1: "", p2: "", later: false } : {}) };
   });
   const [showAllLikes, setShowAllLikes] = useState(false);
-  const steps = stepsOf(a, first), want = steps.indexOf(q.get("s") as Step);
+  const steps = stepsOf(a, first);
+  const rawStep = q.get("s") as Step | null;
+  // 조합 비교에서 #/new?a=...&b=...로 바로 넘어왔을 때 첫 화면(hello)으로 떨어지지 않고 학기/초안으로 바로 이동
+  const jumped = !rawStep && q.get("a") ? (a.now ? "done" : "now") : rawStep;
+  const want = jumped ? steps.indexOf(jumped as Step) : -1;
   // 새로고침 등으로 앞의 답이 비어 있으면 그 질문부터 다시 묻는다
-  const at = Math.max(0, Math.min(want, steps.indexOf(!a.now ? "now" : !a.t1 && !a.later ? "t1" : "done"))), step = steps[at];
+  const guardAt = steps.indexOf(!a.now ? "now" : !a.t1 && !a.later ? "t1" : "done");
+  const at = want < 0 ? 0 : Math.max(0, Math.min(want, guardAt < 0 ? steps.length - 1 : guardAt));
+  const step = steps[at];
   const wait = useRef(0), head = useRef<HTMLHeadingElement>(null), shown = useRef(step);
   useEffect(() => { try { sessionStorage.setItem(KEEP, JSON.stringify(a)); } catch { /* 저장 공간이 없으면 새로고침할 때 처음부터 묻는다 */ } }, [a]);
   useEffect(() => () => clearTimeout(wait.current), []);
@@ -115,12 +136,38 @@ export function Start() {
           <><button className="btn main big" disabled={!canNext} onClick={() => next()}>{pickedCount ? `${pickedCount}개 골랐어요` : a.detail.trim() ? "입력한 분야로 다음" : "다음"}</button><button className="btn quiet big" onClick={() => { const b = { ...a, likes: [], detail: "" }; setA(b); next(b); }}>건너뛰기</button></>
         );
       }
-      case "now": return ask("지금 몇 학기예요?", "방학이라면 다음에 다닐 학기를 골라 주세요. 입학 전이면 1학년 1학기예요.",
+      case "now": return ask("지금 몇 학기예요?", "방학이라면 다음에 다닐 학기를 골라 주세요. 학년에 맞춰 질문 순서를 자동으로 바꿔 드려요.",
         <div className="opts sems">{SEMS.map((x, i) => <button key={x} className="opt" style={nth(i)} aria-pressed={a.now === x} onClick={() => pick({ now: x })}>{semName(x)}</button>)}</div>);
+      case "unit": return ask("어디로 입학했나요?", "1학년은 트랙 선택 전에 입학한 곳을 기준으로 고를 수 있는 트랙부터 추려 드려요.",
+        <div className="ask-form">
+          <label className="field unit-pick">입학한 모집단위<UnitSelect value={a.unit ?? ""} onChange={(unit) => setA({ ...a, unit })} /></label>
+          {a.unit && <p className="muted small">제1트랙은 <b>{unitOf(a.unit)?.name}</b>에서 고를 수 있는 트랙만 먼저 보여 드려요.</p>}
+          <div className="ask-foot">
+            <button type="button" className="btn main big" onClick={() => next()}>{a.unit ? "이 모집단위로 다음" : "잘 모르겠어요 · 다음"}</button>
+          </div>
+        </div>);
+      case "mode": return ask("지금 어떤 도움이 필요해요?", `${semName(a.now)} 기준으로 맞는 흐름을 골라 주세요. 나중에 언제든 바꿀 수 있어요.`,
+        <div className="opts">
+          <button type="button" className="opt rich" style={nth(0)} aria-pressed={a.mode === "roadmap"} onClick={() => pick({ mode: "roadmap" })}>
+            <p><b>지금 내 트랙에서 진로 로드맵 짜기</b></p>
+            <span>이미 들은 수업과 대외활동을 바탕으로 어떤 수업·활동을 챙길지 진로 피드백을 먼저 받아요.</span>
+          </button>
+          <button type="button" className="opt rich" style={nth(1)} aria-pressed={a.mode === "explore"} onClick={() => pick({ mode: "explore" })}>
+            <p><b>트랙 변경·추가 탐색도 고민 중이에요</b></p>
+            <span>지금까지 들은 과목과 성적을 반영해 어울리는 트랙 조합을 다시 추천받고 비교해요.</span>
+          </button>
+        </div>);
       case "taken": return <TakenStep a={a} setA={setA} head={head} onNext={() => next()} onSkip={() => { const b = { ...a, takenCodes: [], doneActs: [] }; setA(b); next(b); }} />;
-      case "t1": return ask("첫 번째 트랙을 골라 주세요", list.length ? "답에 맞는 트랙을 먼저 모았어요. 다른 트랙도 아래에서 고를 수 있어요." : "단과대학을 누르면 트랙이 나와요.",
-        <><label className="field unit-pick">어디로 입학했나요?<UnitSelect value={a.unit ?? ""} onChange={(unit) => setA({ ...a, unit })} /></label>{a.unit && <p className="muted small">제1트랙은 입학한 곳에서만 고를 수 있어 {unitOf(a.unit)?.name}에서 고를 수 있는 트랙만 보여 드려요.</p>}
-        <Options value={a.t1} unit={a.unit} list={list} firm={firm} onPick={(id) => pickTrack("t1", id)} /></>,
+      case "t1": return ask(
+        a.mode === "roadmap" ? "지금 내 첫 번째 트랙을 골라 주세요" : "첫 번째 트랙을 골라 주세요",
+        a.mode === "roadmap" ? "이미 정한 제1트랙을 고르면 그 트랙 기준으로 남은 학기와 진로 준비 활동을 짜 드려요." : list.length ? "답에 맞는 트랙을 먼저 모았어요. 다른 트랙도 아래에서 고를 수 있어요." : "단과대학을 누르면 트랙이 나와요.",
+        <>
+          {!(a.now === "1-1" || a.now === "1-2") && (
+            <label className="field unit-pick">어디로 입학했나요?<UnitSelect value={a.unit ?? ""} onChange={(unit) => setA({ ...a, unit })} /></label>
+          )}
+          {a.unit && <p className="muted small">제1트랙은 입학한 곳에서만 고를 수 있어 {unitOf(a.unit)?.name}에서 고를 수 있는 트랙만 보여 드려요.</p>}
+          <Options value={a.t1} unit={a.unit} list={list} firm={firm} onPick={(id) => pickTrack("t1", id)} />
+        </>,
         <button className="btn quiet big" onClick={() => pick({ t1: "", t2: "", p1: "", p2: "", later: true })}>트랙은 나중에 정할게요</button>);
       case "t2": { const dept = isDept(ix.tracks.get(a.t1)); return ask("두 번째 트랙은요?", dept ? `${trackName(a.t1)}만으로 심화전공 78학점을 채우는 길도 있어요. 제2트랙을 고르지 않아도 돼요.` : <><b>{trackName(a.t1)}</b>과 함께 들을 제2트랙이에요. 트랙은 2개를 골라 융합전공Ⅰ(39+39=78학점)으로 이수해요.</>,
         <>
@@ -484,7 +531,10 @@ function Result({ a, steps, open, head }: { a: Answers; steps: Step[]; open: (s:
     skipMajorBasic ? "전기 제외" : "",
   ].filter(Boolean).join(" · ");
   const said: Partial<Record<Step, string>> = {
-    career: career.trim() || "진로는 아직", likes: likesSummary || "세부 관심은 건너뜀", now: semName(now),
+    now: semName(now),
+    unit: a.unit ? unitOf(a.unit)?.name ?? "모집단위 미지정" : "모집단위 미지정",
+    mode: a.mode === "roadmap" ? "내 트랙 진로 로드맵" : "트랙 변경·탐색",
+    career: career.trim() || "진로는 아직", likes: likesSummary || "세부 관심은 건너뜀",
     taken: takenSummary || "이수 체크 건너뜀",
     t1: trackName(t1) || "트랙은 나중에", p1: p1 || "목표 진로는 아직", t2: trackName(t2) || (isDept(ix.tracks.get(t1)) ? "심화전공 (제2트랙 없음)" : "아직 못 정했어요"), p2: p2 || "목표 진로는 아직",
     balance: balanceSummary,
