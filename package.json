@@ -18,19 +18,15 @@
     "catalog": "python3 tools/build_catalog.py --refresh && python3 tools/apply_timetable.py"
   },
   "devDependencies": {
-    "@tesseract.js-data/eng": "^1.0.0",
-    "@tesseract.js-data/kor": "^1.0.0",
     "@types/node": "^26.6.12",
     "@types/react": "^19.3.4",
     "@types/react-dom": "^19.3.0",
     "@vitejs/plugin-react": "^6.4.0",
+    "pdfjs-dist": "^6.5.438",
     "pretendard": "^1.3.9",
     "react": "^19.3.1",
     "react-dom": "^19.3.1",
     "typescript": "^7.1.2",
     "vite": "^8.4.6"
-  },
-  "dependencies": {
-    "tesseract.js": "^7.0.0"
   }
 }

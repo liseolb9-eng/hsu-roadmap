@@ -21,6 +21,8 @@ export interface Item {
   code?: string; points?: number; done?: boolean; grade?: string;
   /** 학교 목록에 없는 과목이거나 학생이 직접 이수구분을 고른 경우 */
   zone?: Zone;
+  /** 학교 과목표에 없는 옛 전공 과목의 이수구분(성적표에 적힌 것). zone이 t1이나 t2일 때만 쓴다 */
+  major?: "전기" | "전필" | "전선";
   /** 선택필수교양 영역. 학교 공개 자료에 과목별 영역이 없어 학생이 고른다 */
   area?: string;
   /** 아직 과목을 정하지 않은 자리 */

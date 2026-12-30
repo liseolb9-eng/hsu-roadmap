@@ -296,7 +296,7 @@ input.ask-input[aria-label]{min-height:64px;font-size:19px;padding:14px 20px;bac
 .fb-list{display:grid;gap:6px;font-size:14px}
 .fb-tips{display:grid;gap:4px;font-size:13.5px;color:var(--ink2);list-style:disc;padding-left:18px}
 .cohort-box{padding:12px 14px;border:1px solid var(--line);border-radius:10px;background:var(--soft)}
-.ocr-row{display:flex;align-items:center;gap:10px;flex-wrap:wrap}
+.grade-pdf{display:grid;gap:10px;justify-items:start}.grade-pdf .btn{cursor:pointer}
 .rec-courses{display:grid;gap:8px;padding:14px 16px;border-radius:10px;background:var(--soft);border:1px solid var(--line)}
 .rec-courses h3{font-size:15px}
 .rec-grid{display:grid;grid-template-columns:repeat(auto-fill,minmax(210px,1fr));gap:8px}
@@ -350,3 +350,4 @@ input.ask-input[aria-label]{min-height:64px;font-size:19px;padding:14px 20px;bac
 .unit-pick{max-width:340px}
 @media screen and (max-width:760px){.wbox{padding:16px 14px}.bridge{grid-template-columns:1fr}.swap li{grid-template-columns:1fr auto}.swap .to{grid-column:1/-1}}
 .pt-edit{white-space:nowrap;flex:none}
+.opts.guess{grid-template-columns:repeat(auto-fill,minmax(min(100%,260px),1fr))}
