@@ -244,7 +244,7 @@ input.ask-input[aria-label]{min-height:64px;font-size:19px;padding:14px 20px;bac
 .ask>*{animation:enter .5s var(--ease) backwards}.ask>:nth-child(2){animation-delay:.05s}.ask>:nth-child(n+3){animation-delay:.1s}
 .opts>*{animation:enter .42s var(--ease) backwards;animation-delay:calc(.12s + min(var(--i,0),12)*.03s)}
 .browse .cols2>*{animation-delay:calc(var(--i)*.025s)}
-.hello h1{animation:none}.hello h1 span{animation:headline .9s var(--ease) .1s backwards}.hello h1 span+span{animation-delay:.22s}.period{animation:drop .72s ease .95s backwards}
+.hello h1{animation:none}.hello h1 span{animation:headline .55s var(--ease) .05s backwards}.hello h1 span+span{animation-delay:.12s}.period{animation:drop .6s ease .55s backwards}
 .hello .lead{animation-delay:.4s}.hello .ask-foot{animation-delay:.55s}.hello>.small{animation-delay:.65s}.hello .peek{animation-delay:.75s}
 .peek section{animation:enter .5s var(--ease) backwards;animation-delay:calc(.85s + var(--i)*.07s)}
 .facts-line li{animation:enter .5s var(--ease) backwards;animation-delay:calc(.35s + var(--i)*.4s)}.facts-line li::before{animation:pop .4s var(--spring) backwards;animation-delay:calc(.4s + var(--i)*.4s)}.facts-line li::after{animation:grow .35s ease-out backwards;animation-delay:calc(.6s + var(--i)*.4s)}
