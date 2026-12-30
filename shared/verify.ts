@@ -60,7 +60,7 @@ export function verify(cat: Catalog, r: Plan, caps: Record<string, number> = {},
       }
       const fit = (t: typeof t1 | undefined, i: Item) => { const o = i.code ? t?.courses.find((c) => c.code === i.code) : undefined; return !!o && (!ty || o.type === ty); };
       const want = ty ? need[ty] : Object.values(need).reduce((a, b) => a + b, 0);
-      const manual = (z: string) => (ty ? 0 : sum(valid.filter((i) => i.zone === z && !fit(z === "t1" ? t1 : t2, i))));
+      const manual = (z: string) => sum(valid.filter((i) => i.zone === z && (!ty || i.major === ty) && !fit(z === "t1" ? t1 : t2, i)));
       const both = t2 ? sum(valid.filter((i) => fit(t1, i) && fit(t2, i))) : 0;
       const lack = (t: typeof t1 | undefined, z: string) => (t ? Math.max(0, want - manual(z) - (sum(valid.filter((i) => fit(t, i))) - both)) : 0);
       const short = { t1: lack(t1, "t1"), t2: lack(t2, "t2") }, miss = short.t1 + short.t2 - both;

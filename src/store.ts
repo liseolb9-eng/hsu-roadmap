@@ -1,15 +1,18 @@
 import { useSyncExternalStore } from "react";
 import catalogJson from "../data/catalog.json";
 import activitiesJson from "../data/activities.json";
+import jobsJson from "../data/jobs.json" with { type: "json" };
 import interestsJson from "../data/interests.json";
 import { Index } from "../shared/plan.ts";
 import { newId } from "../shared/draft.ts";
 import { emptyNote, mergeNote, noteKey, type Note } from "../shared/note.ts";
 import type { Tags } from "../shared/recommend.ts";
 import type { Activity } from "../shared/activity.ts";
+import type { Job } from "../shared/guess.ts";
 import { SEMS, type Catalog, type Item, type Roadmap } from "../shared/types.ts";
 
 export const ix = new Index(catalogJson as unknown as Catalog);
+export const jobs = jobsJson.jobs as Job[];
 export const tags = interestsJson as unknown as Tags;
 export interface SpecialProgram { id: string; category: string; name: string; badge: string; when: string; summary: string; example?: string; url?: string }
 export const activities = activitiesJson as { source: string; portal: { url: string; checked: string; view: string }; competencies: string[]; extras: Activity[]; systems: { name: string; note: string }[]; external: string[]; programs?: SpecialProgram[] };

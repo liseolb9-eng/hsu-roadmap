@@ -116,7 +116,7 @@ export function summarize(ix: Index, r: Pick<Roadmap, "track1" | "track2" | "ite
     const b = deep ? undefined : ix.offer(r.track2, i.code);
     const g = i.code ? ix.general.get(i.code) : undefined;
     if (i.zone) {
-      const type = i.zone === "t1" ? a?.type ?? "전선" : i.zone === "t2" ? b?.type ?? "전선" : i.zone === "gen" ? g?.type ?? "선필교" : undefined;
+      const type = i.zone === "t1" ? a?.type ?? i.major ?? "전선" : i.zone === "t2" ? b?.type ?? i.major ?? "전선" : i.zone === "gen" ? g?.type ?? "선필교" : undefined;
       put(i, i.zone, type);
     } else if (a && b) both.push({ i, a, b });
     else if (a) put(i, "t1", a.type);

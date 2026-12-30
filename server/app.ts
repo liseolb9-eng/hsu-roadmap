@@ -22,7 +22,7 @@ export const codeHash = (code: string) => sha("code:" + normCode(code));
 interface UserRow { id: string; now: string; record: string; version: number; seen: number }
 interface MapRow { id: string; user_id: string | null; title: string; career: string; track1: string; track2: string; items: string; after: string; goals: string; version: number; rep: number; public: number; badge: string; imports: number; demo: number; created: number; updated: number }
 
-const TYPES: Record<string, string> = { ".html": "text/html; charset=utf-8", ".js": "text/javascript; charset=utf-8", ".css": "text/css; charset=utf-8", ".svg": "image/svg+xml", ".woff2": "font/woff2", ".json": "application/json", ".png": "image/png", ".webp": "image/webp", ".ico": "image/x-icon" };
+const TYPES: Record<string, string> = { ".html": "text/html; charset=utf-8", ".js": "text/javascript; charset=utf-8", ".mjs": "text/javascript; charset=utf-8", ".css": "text/css; charset=utf-8", ".svg": "image/svg+xml", ".woff2": "font/woff2", ".json": "application/json", ".png": "image/png", ".webp": "image/webp", ".ico": "image/x-icon" };
 
 export function createApp({ db, adminKey, dist, secure = false }: { db: Db; adminKey: string; dist?: string; secure?: boolean }) {
   const files = new Map<string, { body: Buffer; gz?: Buffer; type: string; immutable: boolean }>();
@@ -229,8 +229,7 @@ export function createApp({ db, adminKey, dist, secure = false }: { db: Db; admi
   return createServer(async (req, res) => {
     res.setHeader("X-Content-Type-Options", "nosniff");
     res.setHeader("Referrer-Policy", "same-origin");
-    // 'wasm-unsafe-eval'은 성적표 이미지를 브라우저 안에서 읽는 데만 쓴다. 외부 사이트 접속은 그대로 막는다
-    res.setHeader("Content-Security-Policy", "default-src 'self'; script-src 'self' 'wasm-unsafe-eval'; style-src 'self' 'unsafe-inline'; img-src 'self' data:; frame-ancestors 'self'; base-uri 'none'; form-action 'self'");
+    res.setHeader("Content-Security-Policy", "default-src 'self'; script-src 'self'; style-src 'self' 'unsafe-inline'; img-src 'self' data:; frame-ancestors 'self'; base-uri 'none'; form-action 'self'");
     const url = new URL(req.url ?? "/", "http://x");
     try {
       if (url.pathname.startsWith("/api/")) {

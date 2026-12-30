@@ -25,6 +25,7 @@ export function cleanItems(v: unknown, done: boolean | null): Item[] {
     if (done ?? o.done) i.done = true;
     if (i.done && typeof o.grade === "string" && (o.grade in GRADES || o.grade === "P")) i.grade = o.grade;
     if (ZONES.includes(o.zone as Zone)) i.zone = o.zone as Zone;
+    if ((i.zone === "t1" || i.zone === "t2") && (o.major === "전기" || o.major === "전필" || o.major === "전선")) i.major = o.major;
     if (rules.areas.includes(o.area as string)) i.area = o.area as string;
     if (o.open) i.open = true;
     return i;

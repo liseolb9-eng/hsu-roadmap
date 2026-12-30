@@ -7,7 +7,7 @@ let seq = 0;
 export const newId = () => (globalThis.crypto?.randomUUID?.().slice(0, 8) ?? Date.now().toString(36)) + (seq++).toString(36);
 
 /** 한 트랙에서 들을 과목을 고른다: 전공기초 → 전공필수 → 진로 핵심 모듈 → 보완 모듈 → 나머지 */
-export function pickCourses(ix: Index, t: Track, need: Record<string, number>, career: string, pathName: string | undefined, taken: Set<string>, skipBasic = false): Offer[] {
+export function pickCourses(ix: Index, t: Track, need: Record<string, number>, career: string, pathName: string | undefined, taken: Set<string>, skipBasic = false, old: Item[] = []): Offer[] {
   const path = t.paths.find((p) => p.career === pathName);
   const inMods = (ids: string[]) => new Set(t.modules.filter((m) => ids.includes(m.id)).flatMap((m) => m.courses));
   const core = inMods(path?.core ?? []), plus = inMods(path?.plus ?? []);
@@ -19,6 +19,8 @@ export function pickCourses(ix: Index, t: Track, need: Record<string, number>, c
   let sum = 0;
   const got: Record<string, number> = { 전기: 0, 전필: 0, 전선: 0 };
   for (const o of t.courses) if (taken.has(o.code)) { has.add(o.code); sum += cr(o); got[o.type] += cr(o); }
+  // 과목표에서 사라진 옛 전공 과목도 이미 들은 학점으로 센다
+  for (const i of old) { sum += i.credits; got[i.major ?? "전선"] += i.credits; }
   const add = (o: Offer) => {
     if (has.has(o.code) || sum + cr(o) > total) return;
     if (skipBasic && o.type === "전기") return;
@@ -101,7 +103,7 @@ export function draft(ix: Index, d: DraftInput): Item[] {
     if (!t) continue;
     // 두 트랙에 모두 있는 과목은 한 번만 인정되므로, 앞 트랙이 가져간 과목은 뒤 트랙에서 빼고 고른다
     const own = { ...t, courses: t.courses.filter((o) => !all.has(o.code) || taken.has(o.code)) };
-    const got = pickCourses(ix, own, isDeep(ix, d) ? majorNeed(ix, d) : rules.track, d.career, path, id === d.track1 ? taken : new Set([...taken].filter((c) => !ix.offer(d.track1, c))), !!d.skipMajorBasic);
+    const got = pickCourses(ix, own, isDeep(ix, d) ? majorNeed(ix, d) : rules.track, d.career, path, id === d.track1 ? taken : new Set([...taken].filter((c) => !ix.offer(d.track1, c))), !!d.skipMajorBasic, items.filter((i) => i.done && i.grade !== "F" && i.kind === "course" && i.zone === (id === d.track1 ? "t1" : "t2") && !ix.offer(id, i.code)));
     got.forEach((o) => { all.add(o.code); majors.push({ code: o.code, slots: o.slots }); });
   }
   const stepOf = (c: string) => step(ix.course(c).name)?.[1] ?? 0;

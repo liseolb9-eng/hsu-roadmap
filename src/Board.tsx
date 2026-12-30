@@ -121,7 +121,7 @@ function MapHead({ map, maps, onDlg, onAdd }: { map: SavedMap; maps: SavedMap[];
       </div>
       <div className="row tools">
         <button className="btn quiet icon-text" onClick={undo} disabled={!canUndo()}><Undo />되돌리기</button>
-        <button className="btn" onClick={() => onDlg("paste")}>성적 붙여넣기</button>
+        <button className="btn" onClick={() => onDlg("paste")}>성적표 올리기</button>
         <button className="btn" onClick={() => onDlg("optimize")}>학기 배치 최적화</button>
         <button className="btn" onClick={() => onDlg("fill")}>비교과 채우기</button>
         <Menu label="더 보기">
