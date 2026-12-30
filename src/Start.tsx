@@ -40,15 +40,15 @@ const JOBS = ["데이터 분석가", "AI 엔지니어", "보안 엔지니어", "
 const KEEP = "roadmap.start";
 const paths = (id: string) => ix.tracks.get(id)?.paths ?? [];
 /** 학년·학기와 진행 방향에 따라 질문 순서가 달라진다.
- *  - 1학년(1-1, 1-2): 트랙 추천 중심 (입학 모집단위 → 관심·진로 → 트랙 선택)
+ *  - 1학년(1-1, 1-2): 관심사 기반 트랙 추천 중심 (입학 모집단위 → 관심사 → 트랙 추천·선택)
  *  - 2학년 이상: 현재 트랙 진로 로드맵 vs 트랙 변경·탐색으로 분기 */
 const stepsOf = (a: Answers, first: boolean): Step[] => {
   const head: Step[] = [...(first ? ["hello" as const] : []), "now"];
   const isFirstYear = a.now === "1-1" || a.now === "1-2";
   const trackSteps: Step[] = ["t1", ...(paths(a.t1).length ? ["p1" as const] : []), ...(a.later ? [] : ["t2" as const]), ...(paths(a.t2).length ? ["p2" as const] : [])];
-  if (!a.now) return [...head, "unit", "career", "likes", ...trackSteps, "balance", "done"];
+  if (!a.now) return [...head, "unit", "likes", ...trackSteps, "balance", "done"];
   if (isFirstYear) {
-    return [...head, "unit", ...(a.now === "1-2" ? ["taken" as const] : []), "career", "likes", ...trackSteps, "balance", "done"];
+    return [...head, "unit", ...(a.now === "1-2" ? ["taken" as const] : []), "likes", ...trackSteps, "balance", "done"];
   }
   if (a.mode === "roadmap") {
     return [...head, "mode", "taken", ...trackSteps, "career", "likes", "balance", "done"];
@@ -116,24 +116,29 @@ export function Start() {
           <div className="ask-foot"><button className="btn main big" disabled={!a.career.trim()}>다음</button><button type="button" className="btn quiet big" onClick={() => pick({ career: "" })}>아직 모르겠어요</button></div>
         </form>);
       case "likes": {
+        const isFresh = a.now === "1-1" || a.now === "1-2";
+        const useNarrow = !isFresh && narrowedLikes.narrowed && !showAllLikes;
+        const shownLikes = useNarrow ? visibleLikes : tags.interests;
         const pickedCount = a.likes.length;
         const canNext = pickedCount > 0 || a.detail.trim().length > 0;
         return ask(
           "어떤 일에 끌려요?",
-          narrowedLikes.narrowed && !showAllLikes
-            ? <><b>{a.career.trim()}</b>와 관련된 일만 추렸어요. 원하는 세부 분야가 따로 있다면 아래에 직접 적어 주세요.</>
-            : "4개까지 고를 수 있어요. 다른 세부 분야가 있다면 아래에 직접 적어 주세요.",
+          isFresh
+            ? "4개까지 고를 수 있어요. 고른 관심사에 딱 맞는 트랙을 바로 추천해 드릴게요."
+            : useNarrow
+              ? <><b>{a.career.trim()}</b>와 관련된 일만 추렸어요. 원하는 세부 분야가 따로 있다면 아래에 직접 적어 주세요.</>
+              : "4개까지 고를 수 있어요. 다른 세부 분야가 있다면 아래에 직접 적어 주세요.",
           <>
-            <div className="opts wrap">{visibleLikes.map((t, i) => { const on = a.likes.includes(t.id); return <button key={t.id} className="opt-chip" style={nth(i)} aria-pressed={on} disabled={!on && a.likes.length >= 4} onClick={() => setA({ ...a, likes: on ? a.likes.filter((x) => x !== t.id) : [...a.likes, t.id] })}>{t.label}</button>; })}</div>
-            {narrowedLikes.narrowed && (
+            <div className="opts wrap">{shownLikes.map((t, i) => { const on = a.likes.includes(t.id); return <button key={t.id} className="opt-chip" style={nth(i)} aria-pressed={on} disabled={!on && a.likes.length >= 4} onClick={() => setA({ ...a, likes: on ? a.likes.filter((x) => x !== t.id) : [...a.likes, t.id] })}>{t.label}</button>; })}</div>
+            {!isFresh && narrowedLikes.narrowed && (
               <div><button type="button" className="link" onClick={() => setShowAllLikes(!showAllLikes)}>{showAllLikes ? `${a.career.trim()} 관련 항목만 보기` : `다른 ${tags.interests.length - narrowedLikes.items.length}개 관심사도 모두 보기`}</button></div>
             )}
             <label className="field subfield">
-              다른 세부 분야를 직접 입력할래요 (선택)
-              <input value={a.detail} maxLength={60} onChange={(e) => setA({ ...a, detail: e.target.value })} placeholder="예: AI 보안, 핀테크, 브랜드 스토리텔링, UX 리서치" autoComplete="off" />
+              {isFresh ? "생각해 둔 직업이나 세부 분야가 있나요? (선택)" : "다른 세부 분야를 직접 입력할래요 (선택)"}
+              <input value={a.detail} maxLength={60} onChange={(e) => setA({ ...a, detail: e.target.value })} placeholder={isFresh ? "예: 데이터 분석가, AI 보안, 게임 디자이너" : "예: AI 보안, 핀테크, 브랜드 스토리텔링, UX 리서치"} autoComplete="off" />
             </label>
           </>,
-          <><button className="btn main big" disabled={!canNext} onClick={() => next()}>{pickedCount ? `${pickedCount}개 골랐어요` : a.detail.trim() ? "입력한 분야로 다음" : "다음"}</button><button className="btn quiet big" onClick={() => { const b = { ...a, likes: [], detail: "" }; setA(b); next(b); }}>건너뛰기</button></>
+          <><button className="btn main big" disabled={!canNext} onClick={() => next()}>{pickedCount ? (isFresh ? `${pickedCount}개 관심사로 트랙 추천받기` : `${pickedCount}개 골랐어요`) : a.detail.trim() ? "입력한 분야로 다음" : "다음"}</button><button className="btn quiet big" onClick={() => { const b = { ...a, likes: [], detail: "" }; setA(b); next(b); }}>건너뛰기</button></>
         );
       }
       case "now": return ask("지금 몇 학기예요?", "방학이라면 다음에 다닐 학기를 골라 주세요. 학년에 맞춰 질문 순서를 자동으로 바꿔 드려요.",
@@ -159,8 +164,8 @@ export function Start() {
         </div>);
       case "taken": return <TakenStep a={a} setA={setA} head={head} onNext={() => next()} onSkip={() => { const b = { ...a, takenCodes: [], doneActs: [] }; setA(b); next(b); }} />;
       case "t1": return ask(
-        a.mode === "roadmap" ? "지금 내 첫 번째 트랙을 골라 주세요" : "첫 번째 트랙을 골라 주세요",
-        a.mode === "roadmap" ? "이미 정한 제1트랙을 고르면 그 트랙 기준으로 남은 학기와 진로 준비 활동을 짜 드려요." : list.length ? "답에 맞는 트랙을 먼저 모았어요. 다른 트랙도 아래에서 고를 수 있어요." : "단과대학을 누르면 트랙이 나와요.",
+        a.mode === "roadmap" ? "지금 내 첫 번째 트랙을 골라 주세요" : (a.now === "1-1" || a.now === "1-2") && list.length ? "관심사에 맞는 첫 번째 트랙을 추천해요" : "첫 번째 트랙을 골라 주세요",
+        a.mode === "roadmap" ? "이미 정한 제1트랙을 고르면 그 트랙 기준으로 남은 학기와 진로 준비 활동을 짜 드려요." : list.length ? "고른 관심사에 맞는 트랙을 먼저 모았어요. 다른 트랙도 아래에서 고를 수 있어요." : "단과대학을 누르면 트랙이 나와요.",
         <>
           {!(a.now === "1-1" || a.now === "1-2") && (
             <label className="field unit-pick">어디로 입학했나요?<UnitSelect value={a.unit ?? ""} onChange={(unit) => setA({ ...a, unit })} /></label>
