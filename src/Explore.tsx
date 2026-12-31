@@ -5,6 +5,7 @@ import type { Item } from "../shared/types.ts";
 import { addItems, api, createMap, ensureSession, ix, newId, pairName, toast, track, trackName, useStore } from "./store.ts";
 import { CreditBar } from "./CreditBar.tsx";
 import { Mini } from "./Start.tsx";
+import { ExploreTabs, Seniors } from "./Seniors.tsx";
 import { Empty, TrackSelect, go, useRoute } from "./ui.tsx";
 
 export interface CardData { id: string; title: string; career: string; track1: string; track2: string; badge: string; imports: number; demo: boolean }
@@ -13,6 +14,7 @@ interface Full extends CardData { items: Item[]; after: string }
 export function Explore() {
   const [path] = useRoute();
   const id = path.split("/")[1];
+  if (id === "seniors") return <Seniors />;
   return id ? <One id={decodeURIComponent(id)} /> : <List />;
 }
 function List() {
@@ -31,6 +33,7 @@ function List() {
   official.sort((a, b) => near(a.x.id) - near(b.x.id));
   return (
     <div className="page">
+      <ExploreTabs at="maps" />
       <div className="page-head"><h1>로드맵 둘러보기</h1></div>
       <div className="filters"><input type="search" aria-label="로드맵 검색" placeholder="진로, 제목, 트랙으로 찾기" value={q} onChange={(e) => { setQ(e.target.value); setPage(0); }} /><TrackSelect label="트랙" value={t} empty="모든 트랙" onChange={(v) => { setT(v); setPage(0); }} /></div>
       <h2>학생과 센터가 올린 로드맵</h2>

@@ -9,6 +9,7 @@ import { activities, createMap, ensureSession, ix, jobs, newId, setNow, tags, to
 import { CreditBar } from "./CreditBar.tsx";
 import { RulesBox } from "./Guard.tsx";
 import { Programs } from "./Programs.tsx";
+import { SeniorPeek } from "./Seniors.tsx";
 import { safeDraft } from "../shared/safe.ts";
 import { guessJobs } from "../shared/guess.ts";
 import { canFirst, unitOf } from "../shared/trackrules.ts";
@@ -563,6 +564,7 @@ function Result({ a, steps, open, head }: { a: Answers; steps: Step[]; open: (s:
         <RulesBox list={made.rules} />
         <Mini items={items} />
       </div>}
+      <SeniorPeek track1={t1} track2={t2} career={fullCareer} now={now} />
       {/* 현장실습·캡스톤처럼 고학년에 쓰는 내용이라 1·2학년 결과에는 넣지 않는다. 트랙 찾기의 MD·특별과정에서는 누구나 볼 수 있다 */}
       {now >= "3-1" && <Programs compact track1={t1} track2={t2} career={fullCareer} takenCodes={takenCodes} />}
     </section>
