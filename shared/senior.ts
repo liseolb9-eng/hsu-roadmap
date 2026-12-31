@@ -1,6 +1,6 @@
 import { COMMON } from "./recommend.ts";
 import type { Job } from "./guess.ts";
-import { SEMS } from "./types.ts";
+import { SEMS, type Item, type Kind } from "./types.ts";
 
 /** when: 글에 학년이 적혀 있으면 학년(학기), 아니면 재학 중·휴학 중·졸업 무렵·졸업 후·시기 미상. add: 내 로드맵에 담을 수 있는 활동 이름 */
 export interface Step { when: string; text: string; add?: string }
@@ -37,32 +37,38 @@ export function nearSeniors(list: Senior[], jobs: Job[], me: { track1?: string; 
   }).sort((a, b) => rank(b) - rank(a) || graded(b.s) - graded(a.s));
 }
 
-export interface Hint { s: Senior; p: Step }
 /** 저학년이 하기에는 이른 활동. 학년이 적히지 않았으면 3학년부터 보여 준다 */
 const LATE = /현장실습|인턴|자기소개서|포트폴리오|취업/;
-const GRADE_ALL = /^(\d)(?:·(\d))?학년(?: (\d)학기)?$/;
+/** 글에 적힌 시기가 이 학기와 얼마나 맞는지. 3 학기까지 맞음, 2 학년(졸업 무렵은 4학년)이 맞음, 1 재학 중(학년 모름), 0 쓰지 않음 */
+export function fits(p: Step, sem: string): number {
+  const m = /^(\d)(?:·(\d))?학년(?: (\d)학기)?$/.exec(p.when);
+  if (m) return ![m[1], m[2]].includes(sem[0]) || (m[3] && m[3] !== sem[2]) || (/^\d학년을 마치고/.test(p.text) && sem[2] === "1") ? 0 : m[3] ? 3 : 2;
+  if (p.when === "졸업 무렵") return sem[0] === "4" ? 2 : 0;
+  return p.when === "재학 중" && (sem >= "3-1" || !LATE.test(p.add ?? "")) ? 1 : 0;
+}
+
+/** 개발팀이 만든 예시 로드맵. 실제 선배의 기록과 섞이지 않게 따로 두고 화면에도 ‘예시’라고 적는다 */
+export interface Example { id: string; field: string; tracks: string[]; items: { sem: string; kind: Kind; title?: string; code?: string }[] }
+/** 항목을 담을 때 권하는 것 하나. by가 비어 있으면 예시에서 온 것 */
+export interface Idea { title?: string; code?: string; by: { near: Near; p: Step }[] }
+
+export const exampleFor = (list: Example[], track1?: string, track2?: string) => [track1, track2].map((t) => t && list.find((e) => e.tracks.includes(t))).find((e): e is Example => !!e);
 
 /**
- * 로드맵의 남은 학기마다 가까운 선배가 그때 한 일을 고른다. 한 학기에 두 개까지.
- * 학기까지 적힌 일 → 학년만 적힌 일(그 학년 안에서 덜 찬 학기) → 졸업 무렵(4학년) 순서로 놓고,
- * 그래도 빈 학기에만 ‘재학 중’에 한 일을 하나씩 놓는다. 시기를 알 수 없거나 졸업 뒤에 한 일은 쓰지 않는다.
+ * 이 학기, 이 종류에 담을 만한 것. 가까운 선배가 그때 한 일을 시기가 잘 맞는 순서로 세 개까지 놓고,
+ * 같은 활동을 한 선배는 두 명까지 한데 묶는다. 예시는 그 뒤에, 선배가 한 일과 겹치지 않을 때만 놓는다.
  */
-export function hintsBySem(near: Near[], now: string): Record<string, Hint[]> {
-  const out: Record<string, Hint[]> = Object.fromEntries(SEMS.map((x) => [x, []])), left = SEMS.filter((x) => x >= now);
-  const all: Hint[] = near.filter((x) => x.score > 0).flatMap(({ s }) => s.steps.map((p) => ({ s, p })));
-  const put = (h: Hint, sems: string[]) => {
-    const to = sems.filter((x) => left.includes(x) && out[x].length < 2).sort((a, b) => out[a].length - out[b].length)[0];
-    if (to) out[to].push(h);
-  };
-  const dated = all.flatMap((h) => { const m = GRADE_ALL.exec(h.p.when); return m ? [{ h, sems: m[3] ? [`${m[1]}-${m[3]}`] : /^\d학년을 마치고/.test(h.p.text) ? [`${m[1]}-2`] : [m[1], m[2] ?? m[1]].flatMap((y) => [`${y}-1`, `${y}-2`]) }] : []; });
-  // 담을 수 있는 활동을 먼저 놓는다. sort는 같은 값의 순서(가까운 선배부터)를 지킨다
-  const act = (a: { h: Hint }, b: { h: Hint }) => Number(!!b.h.p.add) - Number(!!a.h.p.add);
-  for (const exact of [true, false]) for (const d of dated.filter((x) => (x.sems.length === 1) === exact).sort(act)) put(d.h, d.sems);
-  for (const h of all) if (h.p.when === "졸업 무렵" && h.p.add) put(h, ["4-1", "4-2"]);
-  const during = all.filter((h) => h.p.when === "재학 중" && h.p.add), seen = new Set<string>();
-  for (const x of left) if (!out[x].length) {
-    const ok = during.filter((h) => x >= "3-1" || !LATE.test(h.p.add!)), h = ok.find((k) => !seen.has(k.p.add!));
-    if (h) { out[x].push(h); seen.add(h.p.add!); }
+export function ideasFor(near: Near[], example: Example | undefined, sem: string, kind: Kind, kindOf: (title: string) => Kind): Idea[] {
+  const hits = near.filter((x) => x.score > 0).flatMap((x) => x.s.steps.filter((p) => p.add && kindOf(p.add) === kind).map((p) => ({ near: x, p, fit: fits(p, sem) }))).filter((h) => h.fit).sort((a, b) => b.fit - a.fit);
+  const by = new Map<string, Idea>();
+  for (const { near: n, p } of hits) {
+    const g = by.get(p.add!) ?? { title: p.add, by: [] };
+    if (g.by.length < 2 && !g.by.some((x) => x.near.s === n.s)) g.by.push({ near: n, p });
+    by.set(p.add!, g);
   }
-  return out;
+  const real = [...by.values()].slice(0, 3);
+  return [...real, ...(example?.items ?? []).filter((x) => x.sem === sem && x.kind === kind && !real.some((r) => r.title && r.title === x.title)).map(({ title, code }) => ({ title, code, by: [] }))];
 }
+
+/** 교양 과목을 담을 때 대신 채울 빈자리. 교양 자리를 먼저, 없으면 자유선택 자리 */
+export const openSlot = (items: Item[], sem: string) => (["gen", "free"] as const).map((z) => items.find((i) => i.open && i.sem === sem && i.zone === z)).find(Boolean);

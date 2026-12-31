@@ -370,10 +370,9 @@ input.ask-input[aria-label]{min-height:64px;font-size:19px;padding:14px 20px;bac
 .senior-to{display:block;margin-bottom:14px;color:var(--ink2);font-size:14px}.senior-to select{display:inline-block;width:auto;margin:0 4px;padding:6px 30px 6px 10px;min-height:0}
 @media (pointer:coarse){.senior ol .link{padding:9px 0;margin:-9px 0}}
 
-/* 로드맵 표의 '선배는 이때' 줄 */
-.hint-cell{padding:10px 7px 12px;border-left:1px solid var(--line2);border-bottom:1px solid var(--line);background:var(--soft)}
-.hints{list-style:none;display:grid;gap:12px;font-size:13px;line-height:1.45}.hints li+li{border-top:1px solid var(--line);padding-top:10px}.hints li[draggable=true]{cursor:grab}
-.hints a{color:var(--ink);font-weight:650;text-decoration:none}.hints a:hover{text-decoration:underline}.hints small{color:var(--ink2);font-size:12px;white-space:nowrap}
-.hints .link{font-size:12.5px;white-space:normal;text-align:left;margin-top:3px}
-.hint-none{font-size:12.5px;color:var(--ink2)}.hint-note{padding-top:10px}
-@media screen and (max-width:640px){.hint-cell.mob{padding:12px 14px;border-radius:10px}.hints{font-size:15px}.hints small{font-size:13px}.hints .link{font-size:14px;padding:9px 0;margin:0}.grid .r-senior .rowhead br{display:none}.hint-none{font-size:14px}}
+/* '항목 담기' 맨 위의 '선배는 이때' */
+.tips{background:var(--soft);border-radius:12px;padding:13px 14px 5px}.tips h3{font-size:15px;margin:0 0 3px}.tips ul{list-style:none}
+.tips li{display:flex;justify-content:space-between;align-items:flex-start;gap:10px;padding:9px 0}.tips li+li{border-top:1px solid var(--line)}.tips li>div{min-width:0}.tips li>.btn,.tips li>span{flex:none}
+.tips b{font-size:15px;font-weight:650}.tips p{font-size:13.5px;line-height:1.5;color:var(--ink2);margin-top:2px;word-break:keep-all}.tips p .link{font-size:13.5px;padding:0}
+.seniors.one{grid-template-columns:minmax(0,1fr);margin:4px 0 0}.seniors.one .senior{border:0;padding:0}
+.ex-sems{list-style:none;display:grid;gap:14px}.ex-sems h3{font-size:15px;margin:0 0 4px}.ex-sems ul{list-style:none}.ex-sems ul li{display:grid;grid-template-columns:64px 1fr auto;gap:8px;align-items:baseline;padding:6px 0;border-top:1px solid var(--line2);font-size:15px}.ex-sems small{color:var(--ink2);font-size:13px}

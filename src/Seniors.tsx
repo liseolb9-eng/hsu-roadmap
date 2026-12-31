@@ -1,11 +1,13 @@
 import { useMemo, useState } from "react";
+import { createPortal } from "react-dom";
 import data from "../data/seniors.json";
-import { hintsBySem, nearSeniors, semOf, type Hint, type Near, type Senior, type Step } from "../shared/senior.ts";
-import { SEMS, semName, type Item } from "../shared/types.ts";
-import { activities, current, jobs, newId, setItems, track, trackName, useStore } from "./store.ts";
-import { startDrag } from "./Board.tsx";
-import { Empty, SemSelect, TrackSelect } from "./ui.tsx";
+import exampleData from "../data/examples.json";
+import { exampleFor, ideasFor, nearSeniors, openSlot, semOf, type Example, type Near, type Senior, type Step } from "../shared/senior.ts";
+import { SEMS, semName, type Item, type Kind } from "../shared/types.ts";
+import { activities, current, ix, jobs, newId, setItems, track, trackName, useStore } from "./store.ts";
+import { Empty, Modal, SemSelect, TrackSelect } from "./ui.tsx";
 
+const examples = exampleData.list as Example[];
 const list = data.list as Senior[], FIELDS = [...new Set(list.map((s) => s.field))], logs = list.filter((s) => s.log).length;
 
 export const ExploreTabs = ({ at }: { at: "maps" | "seniors" }) => (
@@ -50,41 +52,69 @@ export function SeniorPeek({ track1, track2, career, now }: { track1: string; tr
   );
 }
 
-const toItem = (p: Step): Omit<Item, "id" | "sem"> => {
-  const e = activities.extras.find((a) => a.name === p.add);
-  return { kind: e ? "extra" : "external", title: p.add!, credits: 0, ...(e?.points ? { points: e.points } : {}) };
+const kindOf = (title: string): Kind => (activities.extras.some((a) => a.name === title) ? "extra" : activities.systems.some((a) => a.name === title) ? "system" : "external");
+const toItem = ({ title, code }: { title?: string; code?: string }): Omit<Item, "id" | "sem"> => {
+  if (code) { const c = ix.course(code); return { kind: "course", title: c.name, credits: c.credits, code }; }
+  const points = activities.extras.find((a) => a.name === title)?.points;
+  return { kind: kindOf(title!), title: title!, credits: 0, ...(points ? { points } : {}) };
 };
-const put = (items: Item[], p: Step, sem: string) => {
-  setItems([...items, { ...toItem(p), id: newId(), sem }], `${semName(sem)}에 담았어요: ${p.add}`);
+/** 교양 과목은 고른 자리(없으면 그 학기의 빈자리)를 채우고, 나머지는 새로 넣는다 */
+const put = (items: Item[], it: { title?: string; code?: string }, sem: string, replace?: Item) => {
+  const i = toItem(it), slot = it.code ? replace ?? openSlot(items, sem) : undefined;
+  setItems([...items.filter((x) => x !== slot), { ...i, id: newId(), sem }], `${semName(sem)}에 담았어요: ${i.title}`);
   track("선배 활동 담기");
 };
+const hasIt = (items: Item[], it: { title?: string; code?: string }, sem: string) => items.some((i) => (it.code ? i.code === it.code : i.title === it.title && i.sem === sem));
 
-/** 로드맵의 남은 학기마다 가까운 선배가 그때 한 일 */
-export function useHints(map: { track1: string; track2: string; career: string }, now: string) {
-  return useMemo(() => {
-    const by = hintsBySem(nearSeniors(list, jobs, map, trackName), now), all = Object.values(by).flat();
-    return { by, any: all.length > 0, loose: all.some((h) => h.p.when === "재학 중") };
-  }, [map.track1, map.track2, map.career, now]);
+const ROW: [Kind, string][] = [["course", "교양"], ["extra", "비교과"], ["system", "학사제도"], ["external", "교외활동"]];
+type Peeked = { senior: Near } | { example: Example };
+
+/** ‘항목 담기’ 맨 위에서 이 학기에 선배가 한 일을 권한다. 권할 것이 없으면 아무것도 보이지 않는다 */
+export function SeniorTips({ map, sem, kind, replace, onAdded }: { map: { track1: string; track2: string; career: string; items: Item[] }; sem: string; kind: Kind; replace?: Item; onAdded: () => void }) {
+  const now = useStore().now;
+  const [peek, setPeek] = useState<Peeked | null>(null);
+  const near = useMemo(() => nearSeniors(list, jobs, map, trackName), [map.track1, map.track2, map.career]);
+  const example = exampleFor(examples, map.track1, map.track2), tips = ideasFor(near, example, sem, kind, kindOf);
+  if (!tips.length) return null;
+  return (
+    <section className="tips" aria-label="이 학기 추천">
+      <h3>{tips.some((x) => x.by.length) ? "선배는 이때 이런 걸 했어요" : "이때 이런 건 어때요?"}</h3>
+      <ul>{tips.map((x) => { const it = toItem(x); return (
+        <li key={it.title}>
+          <div><b>{it.title}</b>
+            {x.by.map(({ near: n, p }) => <p key={n.s.id}><button className="link" onClick={() => setPeek({ senior: n })} aria-label={`${n.s.place} 선배의 로드맵 보기`}>{n.s.place} 선배</button> {p.text}{p.when === "재학 중" && <small> (학년 모름)</small>}</p>)}
+            {!x.by.length && <p><button className="link" onClick={() => setPeek({ example: example! })} aria-label="예시 로드맵 보기">예시</button> 개발팀이 만든 추천이에요</p>}
+          </div>
+          {hasIt(map.items, x, sem) ? <span className="muted small">담음</span> : <button className="btn small" aria-label={`${it.title} 담기`} onClick={() => { put(map.items, x, sem, replace); onAdded(); }}>담기</button>}
+        </li>); })}</ul>
+      {/* 목록의 스타일이 창 안까지 번지지 않게 밖에 그린다 */}
+      {peek && createPortal(<PeekModal peek={peek} items={map.items} now={now} at={sem} onClose={() => setPeek(null)} />, document.body)}
+    </section>
+  );
 }
-export function HintCell({ hints, items, sem }: { hints: Hint[]; items: Item[]; sem: string }) {
-  return <ul className="hints">{hints.map(({ s, p }) => {
-    const has = items.some((i) => i.title === p.add && i.sem === sem);
-    return (
-      <li key={s.id + p.text} draggable={!!p.add} onDragStart={(e) => { if (p.add) startDrag(e, { add: toItem(p) }); }}>
-        <a href={`${data.source}/view/${s.id}`} target="_blank" rel="noreferrer" title="원문 보기 (로그인 필요)">{s.place} 선배</a> <small>{p.when === "재학 중" ? "재학 중, 학년 모름" : p.when}</small>
-        <p>{p.text}</p>
-        {p.add && (has ? <small>담았어요</small> : <button className="link" aria-label={`${p.add} ${semName(sem)}에 담기`} onClick={() => put(items, p, sem)}>{p.add} 담기</button>)}
-      </li>);
-  })}</ul>;
+
+/** 선배 한 명, 또는 예시 하나의 전체 로드맵 */
+function PeekModal({ peek, items, now, at, onClose }: { peek: Peeked; items: Item[]; now: string; /** 담으려고 연 학기 */ at: string; onClose: () => void }) {
+  const [to, setTo] = useState(at > now ? at : now);
+  if ("senior" in peek) return (
+    <Modal title={`${peek.senior.s.place} 선배의 로드맵`} onClose={onClose}>
+      <label className="senior-to">몇 학년에 했는지 적히지 않은 활동은 <SemSelect label="담을 학기" value={to} from={SEMS.indexOf(now)} onChange={setTo} />에 담기</label>
+      <ul className="seniors one"><SeniorCard x={peek.senior} items={items} now={now} sem={to} /></ul>
+      <p className="muted small">대학일자리플러스센터 취업 성공 수기를 짧게 옮겼어요. 똑같이 해야 한다는 뜻은 아니에요. <a href="#/explore/seniors">다른 선배 보기</a></p>
+    </Modal>);
+  const e = peek.example;
+  return (
+    <Modal title={`${e.field} 예시 로드맵`} onClose={onClose}>
+      <p className="note">개발팀이 만든 예시예요. 실제 선배의 기록이 아니에요. 과목과 활동 이름은 학교 자료에 있는 것만 썼어요.</p>
+      <ol className="ex-sems">{SEMS.map((sem) => <li key={sem}><h3>{semName(sem)}</h3><ul>{e.items.filter((x) => x.sem === sem).map((x) => {
+        const it = toItem(x);
+        return <li key={it.title}><small>{ROW.find(([k]) => k === x.kind)![1]}</small><span>{it.title}</span>{hasIt(items, x, sem) ? <small>담음</small> : sem >= now && <button className="link" aria-label={`${it.title} ${semName(sem)}에 담기`} onClick={() => put(items, x, sem)}>담기</button>}</li>;
+      })}</ul></li>)}</ol>
+    </Modal>);
 }
-export const HintNote = ({ any, loose }: { any: boolean; loose: boolean }) => (
-  <p className="muted small hint-note">{any
-    ? <>희망 진로와 트랙이 가까운 선배의 글에서 골랐어요. {loose && "‘재학 중’은 글에 학년이 적혀 있지 않아 빈 학기에 놓은 거예요. "}똑같이 해야 한다는 뜻은 아니에요. <a href="#/explore/seniors">선배가 걸어온 길 모두 보기</a></>
-    : <>희망 진로와 트랙이 가까운 선배의 글은 아직 없어요. <a href="#/explore/seniors">다른 선배가 걸어온 길 보기</a></>}</p>
-);
 
 function SeniorCard({ x: { s, why }, items, now, sem: open }: { x: Near; items: Item[] | null; now: string; /** 몇 학년에 했는지 모르는 활동을 담을 학기 */ sem: string }) {
-  const add = (p: Step) => put(items!, p, semOf(p.when, now, open));
+  const add = (p: Step) => put(items!, { title: p.add }, semOf(p.when, now, open));
   return (
     <li className="senior">
       <header><div><h3>{s.place} <span>{s.work}</span></h3><p className="muted small">{s.major}</p></div><span className="tag line">{s.field}</span></header>

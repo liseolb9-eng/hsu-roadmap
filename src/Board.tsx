@@ -13,7 +13,6 @@ import { trackNotices } from "../shared/trackrules.ts";
 import { NoteButton } from "./Notes.tsx";
 import { filled } from "../shared/note.ts";
 import { PathPick } from "./Start.tsx";
-import { HintCell, HintNote, useHints } from "./Seniors.tsx";
 import { Down, Menu, Modal, Plus, SemSelect, TYPE_LABEL, TrackSelect, Undo, ZONE_LABEL, go } from "./ui.tsx";
 
 export const ROWS: [Kind, string][] = [["course", "교과"], ["extra", "비교과"], ["system", "학사제도"], ["external", "교외활동"]];
@@ -36,7 +35,6 @@ export function Board() {
   const [drag, setDrag] = useState<{ code?: string; kind: Kind } | null>(null);
   const [mark, setMark] = useState<string[]>([]);
   const item = map.items.find((i) => i.id === sel);
-  const hints = useHints(map, st.now);
 
   useEffect(() => {
     const end = () => { dragging = null; setDrag(null); };
@@ -89,14 +87,10 @@ export function Board() {
                     <button className="add" onClick={() => open(x, kind)} aria-label={`${semName(x)} ${name} 추가`}><Plus /></button>
                   </Cell>;
                 })}
-                {ri === 0 && <td rowSpan={hints.any ? 5 : 4} className="after-col"><textarea aria-label="졸업 후 5년 계획" maxLength={3000} value={map.after} onChange={(e) => patchMap({ after: e.target.value })} placeholder={"졸업 후 5년 동안 어디에서 어떤 일을 하고 싶나요?\n\n예: 1년 차에는 데이터 분석 직무로 입사해 실무를 익히고, 3년 차에는 …"} /></td>}
+                {ri === 0 && <td rowSpan={4} className="after-col"><textarea aria-label="졸업 후 5년 계획" maxLength={3000} value={map.after} onChange={(e) => patchMap({ after: e.target.value })} placeholder={"졸업 후 5년 동안 어디에서 어떤 일을 하고 싶나요?\n\n예: 1년 차에는 데이터 분석 직무로 입사해 실무를 익히고, 3년 차에는 …"} /></td>}
               </tr>))}
-              {hints.any && <tr className="r-senior"><th scope="row" className="rowhead">선배는 <br />이때</th>
-                {SEMS.map((x) => <td key={x} className={"hint-cell" + (mob === x ? " mob" : "")}>{hints.by[x].length > 0 ? <HintCell hints={hints.by[x]} items={map.items} sem={x} /> : <span className="hint-none">{x < st.now ? "지난 학기예요." : "이 학기에 맞는 글이 없어요."}</span>}</td>)}
-              </tr>}
             </tbody>
           </table>
-          <HintNote {...hints} />
         </div>
       </div>
       {add && <Drawer key={(add.replace?.id ?? "") + add.kind + (add.codes?.join() ?? "")} target={add} map={map} s={s} onSem={(sem) => setAdd({ ...add, sem })} onClose={() => setAdd(null)} />}
