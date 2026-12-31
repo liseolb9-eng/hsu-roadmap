@@ -4,6 +4,7 @@ import { rules } from "../shared/plan.ts";
 import { semName, type Item, type Kind, type Offer, type Zone } from "../shared/types.ts";
 import { activities, addItems, ix, trackName, type SavedMap } from "./store.ts";
 import { ROWS, startDrag } from "./Board.tsx";
+import { SeniorTips } from "./Seniors.tsx";
 import { SemSelect, TYPE_LABEL, X, ZONE_LABEL } from "./ui.tsx";
 
 export interface AddTarget { sem: string; kind: Kind; replace?: Item; codes?: string[]; note?: string }
@@ -37,6 +38,8 @@ export function Drawer({ target, map, onSem, onClose }: { target: AddTarget; map
       <header><h2>{target.replace ? "과목 고르기" : "항목 담기"}</h2><button className="icon" onClick={onClose} aria-label="닫기"><X /></button></header>
       <div className="drawer-sem"><SemSelect label="담을 학기" value={target.sem} onChange={onSem} /><span>에 담아요. 끌어서 보드에 놓아도 돼요.</span></div>
       {!target.replace && !target.codes && <div className="chips" role="group" aria-label="종류">{ROWS.map(([k, n]) => <button key={k} aria-pressed={kind === k} onClick={() => setKind(k)}>{n}</button>)}</div>}
+      {/* 전공 자리를 고르거나 검사에서 온 과목 목록을 볼 때는 교양을 권하지 않는다 */}
+      {!target.codes && z !== "t1" && z !== "t2" && <SeniorTips map={map} sem={target.sem} kind={kind} replace={target.replace} onAdded={() => { if (target.replace) onClose(); }} />}
       {kind === "course" ? <>
         {target.note ? <p className="note">{target.note}</p> : <div className="tabs" role="group" aria-label="과목 묶음">{tabs.map(([k, n]) => <button key={k} aria-pressed={tab === k} onClick={() => { setTab(k); setMod(""); }}>{n}</button>)}</div>}
         <input type="search" aria-label="과목 검색" placeholder="과목 이름이나 코드로 찾기" value={q} onChange={(e) => setQ(e.target.value)} />
