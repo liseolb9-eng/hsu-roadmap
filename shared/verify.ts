@@ -21,7 +21,7 @@ export function verify(cat: Catalog, r: Plan, caps: Record<string, number> = {},
   const out: Rule[] = [];
   const rule = (id: string, name: string, bad: string[], good: string, source?: [string, string], hard = false) => out.push({ id, name, status: bad.length ? "fail" : "pass", detail: bad.length ? names(bad) : good, source, hard });
   const t1 = cat.tracks.find((t) => t.id === r.track1), t2 = cat.tracks.find((t) => t.id === r.track2);
-  const all = r.items.filter((i) => i.kind === "course"), plan = all.filter((i) => !i.done);
+  const all = r.items.filter((i) => i.kind === "course" || (i.kind === "system" && i.credits > 0)), plan = all.filter((i) => !i.done);
   const TIME: [string, string] | undefined = cat.timetable && ["학교 시간표 조회", cat.timetable.url];
   const table: [string, string] | undefined = t1 && [`${t1.name} 교육과정`, t1.url];
 

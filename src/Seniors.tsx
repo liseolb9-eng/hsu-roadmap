@@ -4,7 +4,7 @@ import data from "../data/seniors.json";
 import exampleData from "../data/examples.json";
 import { exampleFor, ideasFor, nearSeniors, openSlot, semOf, type Example, type Near, type Senior, type Step } from "../shared/senior.ts";
 import { SEMS, semName, type Item, type Kind } from "../shared/types.ts";
-import { activities, current, ix, jobs, newId, setItems, track, trackName, useStore } from "./store.ts";
+import { activities, current, ix, jobs, newId, setItems, systemOf, track, trackName, useStore } from "./store.ts";
 import { Empty, Modal, SemSelect, TrackSelect } from "./ui.tsx";
 
 const examples = exampleData.list as Example[];
@@ -83,7 +83,7 @@ export function SeniorTips({ map, sem, kind, replace, onAdded }: { map: { track1
         <li key={it.title}>
           <div><b>{it.title}</b>
             {x.by.map(({ near: n, p }) => <p key={n.s.id}><button className="link" onClick={() => setPeek({ senior: n })} aria-label={`${n.s.place} 선배의 로드맵 보기`}>{n.s.place} 선배</button> {p.text}{p.when === "재학 중" && <small> (학년 모름)</small>}</p>)}
-            {!x.by.length && <p><button className="link" onClick={() => setPeek({ example: example! })} aria-label="예시 로드맵 보기">예시</button> 개발팀이 만든 추천이에요</p>}
+            {!x.by.length && <p><button className="link" onClick={() => setPeek({ example: example! })} aria-label="예시 로드맵 보기">예시</button> {systemOf(it.title)?.good ?? "개발팀이 만든 추천이에요"}</p>}
           </div>
           {hasIt(map.items, x, sem) ? <span className="muted small">담음</span> : <button className="btn small" aria-label={`${it.title} 담기`} onClick={() => { put(map.items, x, sem, replace); onAdded(); }}>담기</button>}
         </li>); })}</ul>

@@ -2,8 +2,8 @@ import { useMemo, useState } from "react";
 import type { Summary } from "../shared/plan.ts";
 import { rules } from "../shared/plan.ts";
 import { semName, type Item, type Kind, type Offer, type Zone } from "../shared/types.ts";
-import { activities, addItems, ix, trackName, type SavedMap } from "./store.ts";
-import { ROWS, startDrag } from "./Board.tsx";
+import { activities, addItems, ix, trackName, type SavedMap, type System } from "./store.ts";
+import { CreditSelect, ROWS, startDrag } from "./Board.tsx";
 import { SeniorTips } from "./Seniors.tsx";
 import { SemSelect, TYPE_LABEL, X, ZONE_LABEL } from "./ui.tsx";
 
@@ -57,7 +57,7 @@ export function Drawer({ target, map, onSem, onClose }: { target: AddTarget; map
           </li>;
         })}{!list.length && <li className="none">맞는 과목이 없어요. 검색어를 줄이거나 ‘열리는 과목만 보기’를 꺼 보세요.</li>}</ul>
         <Custom onAdd={(title, credits, zone) => put({ kind: "course", title, credits, zone })} hasT2={!!map.track2} />
-      </> : <Acts kind={kind} onAdd={put} />}
+      </> : <Acts key={kind} kind={kind} onAdd={put} />}
     </aside>
   );
 }
@@ -76,15 +76,24 @@ function Custom({ onAdd, hasT2 }: { onAdd: (t: string, c: number, z: Zone) => vo
 }
 function Acts({ kind, onAdd }: { kind: Exclude<Kind, "course">; onAdd: (i: Omit<Item, "id" | "sem">) => void }) {
   const [t, setT] = useState(""), [p, setP] = useState(""), [area, setArea] = useState("");
-  const base = kind === "extra" ? activities.extras.map((e) => ({ name: e.name, note: (e.area === "공통" ? "학교 공통" : e.area + " 영역") + (e.points ? "" : " · 포인트는 공지에서 확인"), points: e.points, area: e.area })) : kind === "system" ? activities.systems.map((x) => ({ ...x, points: undefined, area: "" })) : activities.external.map((name) => ({ name, note: "", points: undefined, area: "" }));
+  const base = kind === "extra" ? activities.extras.map((e) => ({ name: e.name, note: (e.area === "공통" ? "학교 공통" : e.area + " 영역") + (e.points ? "" : " · 포인트는 공지에서 확인"), points: e.points, area: e.area })) : activities.external.map((name) => ({ name, note: "", points: undefined, area: "" }));
   const list = base.filter((x) => (!t || x.name.replace(/\s/g, "").includes(t.replace(/\s/g, ""))) && (!area || x.area === area));
+  const word = t.replace(/\s/g, ""), systems = activities.systems.filter((x) => !word || (x.name + x.good).replace(/\s/g, "").includes(word));
   return <>
+    {kind === "system" && <p className="sys-lead">수업을 듣는 것 말고도 학점을 받거나, 전공을 넓히거나, 쉬어 갈 수 있게 학교가 마련한 제도예요. 대부분 학교에 신청해서 써요.</p>}
     <form className="act-form" onSubmit={(e) => { e.preventDefault(); if (t.trim()) onAdd({ kind, title: t.trim(), credits: 0, points: Number(p) || undefined }); setT(""); setP(""); }}>
       <input aria-label="활동 이름" value={t} maxLength={80} onChange={(e) => setT(e.target.value)} placeholder="이름으로 찾거나 직접 쓰기" />
       {kind === "extra" && <input aria-label="포인트" type="number" min={0} max={300} value={p} onChange={(e) => setP(e.target.value)} placeholder="pt" className="pt-in" />}
       <button className="btn" disabled={!t.trim()}>직접 담기</button>
     </form>
     {kind === "extra" && <div className="chips" role="group" aria-label="비교과 영역">{["", "창의", "포용", "글로벌", "전공", "공통"].map((a) => <button key={a} aria-pressed={area === a} onClick={() => setArea(a)}>{a || "전체"}</button>)}</div>}
-    <ul className="course-list">{list.map((x) => { const add = { kind, title: x.name, credits: 0, points: x.points }; return <li key={x.name} draggable onDragStart={(e) => startDrag(e, { add })}><div><b>{x.name}</b><small>{x.points ? `${x.points}pt · ` : ""}{x.note}</small></div><button className="btn small" aria-label={`${x.name} 담기`} onClick={() => onAdd(add)}>담기</button></li>; })}</ul>
+    {kind === "system" ? activities.systemGroups.map((g) => { const l = systems.filter((x) => x.group === g.id); return l.length > 0 && <section key={g.id} className="sys-group"><h3>{g.name}</h3><p>{g.good}</p><ul className="course-list">{l.map((x) => <SystemRow key={x.name} x={x} onAdd={onAdd} />)}</ul></section>; })
+      : <ul className="course-list">{list.map((x) => { const add = { kind, title: x.name, credits: 0, points: x.points }; return <li key={x.name} draggable onDragStart={(e) => startDrag(e, { add })}><div><b>{x.name}</b><small>{x.points ? `${x.points}pt · ` : ""}{x.note}</small></div><button className="btn small" aria-label={`${x.name} 담기`} onClick={() => onAdd(add)}>담기</button></li>; })}</ul>}
   </>;
+}
+function SystemRow({ x, onAdd }: { x: System; onAdd: (i: Omit<Item, "id" | "sem">) => void }) {
+  const [n, setN] = useState(0), add = { kind: "system" as const, title: x.name, credits: n };
+  return <li draggable onDragStart={(e) => startDrag(e, { add })}>
+    <div><b>{x.name}</b><p>{x.good}</p><small>{x.note}</small>{x.credits && <label className="inline">받을 학점 <CreditSelect name={x.name} range={x.credits} value={n} onChange={setN} /></label>}</div>
+    <button className="btn small" aria-label={`${x.name} 담기`} onClick={() => onAdd(add)}>담기</button></li>;
 }

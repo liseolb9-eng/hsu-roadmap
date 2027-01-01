@@ -3,7 +3,7 @@ import catalogJson from "../data/catalog.json";
 import activitiesJson from "../data/activities.json";
 import jobsJson from "../data/jobs.json" with { type: "json" };
 import interestsJson from "../data/interests.json";
-import { Index } from "../shared/plan.ts";
+import { Index, spareSlots } from "../shared/plan.ts";
 import { newId } from "../shared/draft.ts";
 import { emptyNote, mergeNote, noteKey, type Note } from "../shared/note.ts";
 import type { Tags } from "../shared/recommend.ts";
@@ -15,7 +15,8 @@ export const ix = new Index(catalogJson as unknown as Catalog);
 export const jobs = jobsJson.jobs as Job[];
 export const tags = interestsJson as unknown as Tags;
 export interface SpecialProgram { id: string; category: string; name: string; badge: string; when: string; summary: string; example?: string; url?: string }
-export const activities = activitiesJson as { source: string; portal: { url: string; checked: string; view: string }; competencies: string[]; extras: Activity[]; systems: { name: string; note: string }[]; external: string[]; programs?: SpecialProgram[] };
+export interface System { name: string; group: string; /** 학생에게 이로운 점 */ good: string; note: string; /** 한 학기에 받을 수 있는 학점의 범위 */ credits?: [number, number] }
+export const activities = activitiesJson as { source: string; portal: { url: string; checked: string; view: string }; competencies: string[]; extras: Activity[]; systemGroups: { id: string; name: string; good: string }[]; systems: System[]; external: string[]; programs?: SpecialProgram[] };
 export const trackName = (id: string) => ix.tracks.get(id)?.name ?? "";
 export const pairName = (r: { track1: string; track2: string }) => [trackName(r.track1), trackName(r.track2)].filter(Boolean).join(" + ") || "트랙 미정";
 
@@ -175,9 +176,21 @@ export function patchMap(p: Partial<SavedMap>, id = state.cur) { dirty.maps.add(
 export const patchItem = (id: string, p: Partial<Item>, message?: string) => { const v = current(state); if (v) setItems(v.items.map((i) => (i.id === id ? { ...i, ...p } : i)), message); };
 export const moveItems = (moves: { id: string; sem: string }[], message?: string) => { const v = current(state); if (v) setItems(v.items.map((i) => { const m = moves.find((x) => x.id === i.id); return m ? { ...i, sem: m.sem } : i; }), message); };
 export const removeItem = (id: string) => { const v = current(state); if (v) setItems(v.items.filter((i) => i.id !== id), "항목을 뺐어요."); };
+export const systemOf = (title: string) => activities.systems.find((x) => x.name === title);
+/** 학사제도로 받을 학점을 정한다. 늘어난 만큼 자유선택 빈자리를 뺀다 */
+const withCredits = (items: Item[], i: Item, more: number) => { const out = new Set(spareSlots(items, i.sem, more)); return { items: items.filter((x) => !out.has(x)), said: out.size ? ` 자유선택 빈자리 ${out.size}개를 대신 채웠어요.` : "" }; };
+export function setCredits(i: Item, credits: number) {
+  const v = current(state);
+  if (!v) return;
+  const r = withCredits(v.items, i, i.zone && i.zone !== "free" ? 0 : Math.max(0, credits - i.credits));
+  setItems(r.items.map((x) => (x.id === i.id ? { ...x, credits } : x)), (credits ? `${credits}학점으로 정했어요.` : "학점을 비워 두었어요.") + r.said);
+}
 export const addItems = (items: Omit<Item, "id">[], replace?: string) => {
   const v = current(state);
-  if (v) setItems([...v.items.filter((i) => i.id !== replace), ...items.map((i) => ({ ...i, id: newId() }))], items.length === 1 ? `${items[0].title} 담았어요.` : `${items.length}개를 담았어요.`);
+  if (!v) return;
+  const add = items.map((i) => ({ ...i, id: newId() })), one = add.length === 1 && add[0].kind === "system" ? add[0] : undefined;
+  const r = one ? withCredits(v.items, one, one.credits) : { items: v.items.filter((i) => i.id !== replace), said: "" };
+  setItems([...r.items, ...add], (add.length === 1 ? `${add[0].title} 담았어요.` : `${add.length}개를 담았어요.`) + r.said);
 };
 export function setNow(now: string) { if (!SEMS.includes(now)) return; dirty.me = true; set({ now }); schedule(); }
 export function setCur(cur: string) { try { localStorage.setItem(CUR, cur); } catch { /* 무시 */ } set({ cur }); }

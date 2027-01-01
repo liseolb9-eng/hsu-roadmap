@@ -32,5 +32,7 @@ export interface Roadmap {
   id: string; title: string; career: string; track1: string; track2: string;
   items: Item[]; after: string; goals: Record<string, string>;
 }
+/** 학점으로 세는 항목. 현장실습이나 교환학생처럼 학점을 정해 담은 학사제도도 함께 센다 */
+export const credited = (i: Pick<Item, "kind" | "credits">) => i.kind === "course" || (i.kind === "system" && i.credits > 0);
 export const SEMS = ["1-1", "1-2", "2-1", "2-2", "3-1", "3-2", "4-1", "4-2"];
 export const semName = (s: string) => `${s[0]}학년 ${s[2]}학기`;
