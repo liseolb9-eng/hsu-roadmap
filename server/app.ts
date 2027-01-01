@@ -11,7 +11,7 @@ import { HttpError, cleanGoals, cleanItems, cleanNote, text } from "./validate.t
 
 const catalog = catalogJson as unknown as Catalog;
 const trackName = new Map(catalog.tracks.map((t) => [t.id, t.name]));
-const BADGES = ["졸업생", "추천", "우수"], COUNTED = ["초안 만들기", "계획 최적화", "비교과 채우기", "선배 활동 담기", "학점 배분", "문 열어두기", "성적 붙여넣기", "트랙 추천", "트랙 비교", "트랙 바꿔보기", "학기 마치기", "로드맵 공개", "포트폴리오 저장", "과목 기록", "면접 노트 저장"];
+const BADGES = ["졸업생", "추천", "우수"], COUNTED = ["초안 만들기", "계획 최적화", "비교과 고르기", "비교과 채우기", "선배 활동 담기", "학점 배분", "문 열어두기", "성적 붙여넣기", "트랙 추천", "트랙 비교", "트랙 바꿔보기", "학기 마치기", "로드맵 공개", "포트폴리오 저장", "과목 기록", "면접 노트 저장"];
 const DAY = 86400_000, MIN_GROUP = 5, MAX_BODY = 400_000, MAX_NOTES = 3_000_000;
 export const sha = (s: string) => createHash("sha256").update(s).digest("hex");
 const ALPHA = "ABCDEFGHJKMNPQRSTVWXYZ23456789";

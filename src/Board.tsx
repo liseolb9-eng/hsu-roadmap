@@ -7,7 +7,7 @@ import { Drawer, type AddTarget } from "./Drawer.tsx";
 import { safeDraft } from "../shared/safe.ts";
 import { Optimize, Verify } from "./Guard.tsx";
 import { Paste } from "./Paste.tsx";
-import { FillActivities } from "./Activities.tsx";
+import { PickActivities } from "./Activities.tsx";
 import { Notices, UnitSelect } from "./Weave.tsx";
 import { trackNotices } from "../shared/trackrules.ts";
 import { NoteButton } from "./Notes.tsx";
@@ -98,7 +98,7 @@ export function Board() {
       {add && <Drawer key={(add.replace?.id ?? "") + add.kind + (add.codes?.join() ?? "")} target={add} map={map} s={s} onSem={(sem) => setAdd({ ...add, sem })} onClose={() => setAdd(null)} />}
       {item && <Detail i={item} s={s} map={map} onClose={() => setSel(null)} />}
       {dlg === "paste" && <Paste map={map} onClose={() => setDlg(null)} />}
-      {dlg === "fill" && <FillActivities map={map} now={st.now} onClose={() => setDlg(null)} />}
+      {dlg === "fill" && <PickActivities map={map} now={st.now} onClose={() => setDlg(null)} />}
       {dlg === "optimize" && <Optimize map={map} now={st.now} onClose={() => setDlg(null)} />}
       {dlg === "verify" && <Verify map={map} onClose={() => setDlg(null)} />}
       {dlg === "redraft" && <Redraft map={map} now={st.now} onClose={() => setDlg(null)} />}
@@ -125,7 +125,7 @@ function MapHead({ map, maps, onDlg, onAdd }: { map: SavedMap; maps: SavedMap[];
         <button className="btn quiet icon-text" onClick={undo} disabled={!canUndo()}><Undo />되돌리기</button>
         <button className="btn" onClick={() => onDlg("paste")}>성적표 올리기</button>
         <button className="btn" onClick={() => onDlg("optimize")}>학기 배치 최적화</button>
-        <button className="btn" onClick={() => onDlg("fill")}>비교과 채우기</button>
+        <button className="btn" onClick={() => onDlg("fill")}>비교과 고르기</button>
         <Menu label="더 보기">
           <button onClick={() => onDlg("redraft")}>남은 학기 초안 다시 만들기</button>
           <button onClick={copy}>사본 만들기</button>
@@ -150,7 +150,7 @@ function Checks({ list, onWhy, onFill, onShow, onAdd, onDone }: { list: Check[];
         <li key={c.id} className={c.level}><span className="lv">{c.level === "error" ? "고치기" : c.level === "warn" ? "확인" : "참고"}</span>
           <span className="tx">{c.text}</span>
           {c.items && <button className="link" onClick={() => onShow(c)}>위치 보기</button>}
-          {c.id === "points" && <button className="link" onClick={onFill}>비교과 채우기</button>}
+          {c.id === "points" && <button className="link" onClick={onFill}>비교과 고르기</button>}
           {c.codes && <button className="link" onClick={() => onAdd(c)}>과목 고르기</button>}
           {!!c.done?.length && <button className="link" onClick={() => onDone(c.done!)}>모두 이수로 표시</button>}
           {c.fix && <button className="link" onClick={() => moveItems(c.fix!.move, "옮겼어요.")}>{c.fix.label}</button>}
