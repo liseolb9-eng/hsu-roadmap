@@ -103,7 +103,7 @@ export function Board() {
       {dlg === "verify" && <Verify map={map} onClose={() => setDlg(null)} />}
       {dlg === "redraft" && <Redraft map={map} now={st.now} onClose={() => setDlg(null)} />}
       {dlg === "edit" && <EditInfo map={map} onClose={() => setDlg(null)} />}
-      {dlg === "delete" && <Modal title="로드맵 지우기" onClose={() => setDlg(null)}><p>‘{map.title}’의 계획을 지워요. 이수내역은 다른 로드맵에 그대로 남아요. 되돌릴 수 없어요.</p><div className="row"><button className="btn danger" onClick={() => void deleteMap(map.id).then(() => setDlg(null), (e) => toast(e.message))}>로드맵 지우기</button><button className="btn" onClick={() => setDlg(null)}>그대로 두기</button></div></Modal>}
+      {dlg === "delete" && <Modal title="로드맵 지우기" onClose={() => setDlg(null)}><p>‘{map.title}’의 계획을 지워요. 이수내역은 다른 로드맵에 그대로 남아요. 되돌릴 수 없어요.</p><div className="row"><button className="btn danger" onClick={() => { setDlg(null); void deleteMap(map.id).then(() => toast("로드맵을 지웠어요."), (e) => toast(e.message)); }}>로드맵 지우기</button><button className="btn" onClick={() => setDlg(null)}>그대로 두기</button></div></Modal>}
     </div>
   );
 }
