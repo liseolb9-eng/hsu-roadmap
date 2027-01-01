@@ -1,6 +1,6 @@
 import { useEffect, useMemo, useRef, useState, type ReactNode } from "react";
 import { newId } from "../shared/draft.ts";
-import { LIMIT, PARTS, PART_NAME, QUESTIONS, bySem, emptyNote, filled, has, noteKey, realTroubles, realWorks, safeLink, search, toText, type Note, type Part, type Trouble, type Work } from "../shared/note.ts";
+import { ACT_PARTS, LIMIT, PARTS, PART_NAME, QUESTIONS, bySem, emptyNote, filled, has, noteKey, realTroubles, realWorks, safeLink, search, toText, type Note, type Part, type Trouble, type Work } from "../shared/note.ts";
 import { SEMS, semName, type Item } from "../shared/types.ts";
 import { current, deleteNote, ix, noteOf, patchNote, toast, track, useStore } from "./store.ts";
 import { Empty, Modal, Rail, go, useRoute } from "./ui.tsx";
@@ -8,8 +8,8 @@ import { Empty, Modal, Rail, go, useRoute } from "./ui.tsx";
 export const noteLink = (i: Pick<Item, "code" | "title">, part?: Part) => `#/term/note?k=${encodeURIComponent(noteKey(i))}${part ? `&s=${part}` : ""}`;
 /** 과목 옆에 붙는 버튼. 아직 없으면 첫 질문으로, 있으면 적어 둔 기록으로 간다 */
 export function NoteButton({ i }: { i: Item }) {
-  const n = filled(noteOf(useStore(), i));
-  return n ? <a className="btn small noted" href={noteLink(i)} aria-label={`${i.title} 기록 보기, ${PARTS.length}가지 중 ${n}가지 적음`}>기록 {n}/{PARTS.length}</a> : <a className="btn small" href={noteLink(i, "works")} aria-label={`${i.title} 기록하기`}>기록하기</a>;
+  const n = filled(noteOf(useStore(), i)), all = i.kind === "course" ? PARTS.length : ACT_PARTS.length;
+  return n ? <a className="btn small noted" href={noteLink(i)} aria-label={`${i.title} 기록 보기, ${all}가지 중 ${n}가지 적음`}>기록 {n}/{all}</a> : <a className="btn small" href={noteLink(i, "works")} aria-label={`${i.title} 기록하기`}>기록하기</a>;
 }
 
 const ASK: Record<Part, [string, string]> = {
@@ -19,6 +19,10 @@ const ASK: Record<Part, [string, string]> = {
   study: ["어떻게 공부했어요?", "효과가 있었던 방법과 다시 한다면 바꾸고 싶은 점을 적어 주세요."],
   insight: ["이 과목이 남긴 직관은 뭐예요?", "‘그 과목에서 무엇을 배웠어요?’라는 질문에 할 첫 문장이라고 생각해 보세요."],
 };
+const ACT_ASK: Partial<Record<Part, [string, string]>> = {
+  works: ["무엇을 했어요?", "한 일을 하나씩 적어 주세요. 포트폴리오에 그대로 옮겨 쓸 수 있어요."],
+  insight: ["이 활동이 남긴 것은 뭐예요?", "면접에서 이 활동을 한 문장으로 소개한다고 생각해 보세요."],
+};
 const HINT = {
   exam: "예: 트리 순회와 해시 충돌이 나왔다. 시간 복잡도를 말로 설명하는 문제가 가장 어려웠다.",
   study: "예: 수업 뒤에 그날 배운 구조를 빈 파일에서 다시 만들어 봤다. 눈으로만 볼 때보다 오래 남았다.",
@@ -27,34 +31,36 @@ const HINT = {
 
 export function NotePage() {
   const st = useStore(), [, q] = useRoute(), key = q.get("k") ?? "", map = current(st);
-  const old = st.notes.find((n) => n.key === key), item = map?.items.find((i) => i.kind === "course" && !i.open && noteKey(i) === key);
+  const old = st.notes.find((n) => n.key === key), item = map?.items.find((i) => !i.open && noteKey(i) === key);
+  // 로드맵에서 뺀 활동이면 적어 둔 기록의 종류로 알아본다
+  const act = item ? item.kind !== "course" : !!old?.works.some((w) => w.kind === "활동"), parts = act ? ACT_PARTS : PARTS;
   const known = item ?? (key && ix.catalog.courses[key] ? { title: ix.course(key).name, sem: st.now } : null);
   const about = { key, title: item?.title ?? old?.title ?? known?.title ?? "", sem: item?.sem ?? old?.sem ?? st.now };
-  const at = PARTS.indexOf(q.get("s") as Part), step = PARTS[at];
+  const at = parts.indexOf(q.get("s") as Part), step = parts[at];
   const head = useRef<HTMLHeadingElement>(null), shown = useRef(step), [ask, setAsk] = useState(false);
   useEffect(() => { if (shown.current !== step) { shown.current = step; scrollTo(0, 0); head.current?.focus({ preventScroll: true }); } }, [step]);
-  if (!about.title) return <div className="page"><h1>과목을 찾지 못했어요</h1><p>로드맵에서 빠졌거나 주소가 잘못됐어요.</p><div><a className="btn" href="#/term">이번 학기로 가기</a></div></div>;
+  if (!about.title) return <div className="page"><h1>과목이나 활동을 찾지 못했어요</h1><p>로드맵에서 빠졌거나 주소가 잘못됐어요.</p><div><a className="btn" href="#/term">이번 학기로 가기</a></div></div>;
   const note: Note = old ? { ...old, title: about.title, sem: about.sem } : emptyNote(key, about.title, about.sem);
   const save = (p: Partial<Note>) => patchNote(about, p);
   const open = (p?: Part) => go(`term/note?k=${encodeURIComponent(key)}${p ? `&s=${p}` : ""}`);
 
   if (!step) return (
     <div className="page note-page">
-      <div className="page-head"><a className="back" href="#/term">이번 학기</a><div className="row"><a className="btn" href="#/portfolio?form=notes">면접 노트에서 보기</a>{old && <button className="btn quiet danger-line" onClick={() => setAsk(true)}>기록 지우기</button>}</div></div>
-      <NoteSheet n={note} head={head} onEdit={open} />
+      <div className="page-head"><a className="back" href="#/term">이번 학기</a><div className="row"><a className="btn" href="#/portfolio">포트폴리오에서 보기</a>{old && <button className="btn quiet danger-line" onClick={() => setAsk(true)}>기록 지우기</button>}</div></div>
+      <NoteSheet n={note} head={head} onEdit={open} act={act} />
       <Private />
       {ask && <Modal title="기록 지우기" onClose={() => setAsk(false)}><p>‘{about.title}’에 적은 내용을 서버에서 지워요. 되돌릴 수 없어요.</p><div className="row"><button className="btn danger" onClick={() => void deleteNote(key).then(() => { toast("기록을 지웠어요."); go("term"); }, (e) => toast(e.message))}>기록 지우기</button><button className="btn" onClick={() => setAsk(false)}>그대로 두기</button></div></Modal>}
     </div>
   );
-  const next = () => { if (step === "insight") track("과목 기록"); open(PARTS[at + 1]); };
+  const next = () => { if (step === "insight") track("과목 기록"); open(parts[at + 1]); };
   return (
     <div className="flow">
-      <Rail at={at} total={PARTS.length} name={PART_NAME[step]} onBack={() => (at ? open(PARTS[at - 1]) : filled(note) ? open() : go("term"))} />
+      <Rail at={at} total={parts.length} name={act && step === "works" ? "한 일" : PART_NAME[step]} onBack={() => (at ? open(parts[at - 1]) : filled(note) ? open() : go("term"))} />
       <section className="ask" key={step}>
         <p className="ask-of">{about.title} · {semName(about.sem)}</p>
-        <h1 ref={head} tabIndex={-1}>{ASK[step][0]}</h1>
-        <p className="lead">{ASK[step][1]}</p>
-        {step === "works" ? <Works list={note.works} onChange={(works) => save({ works })} /> : step === "troubles" ? <Troubles list={note.troubles} onChange={(troubles) => save({ troubles })} />
+        <h1 ref={head} tabIndex={-1}>{act && ACT_ASK[step] ? ACT_ASK[step][0] : ASK[step][0]}</h1>
+        <p className="lead">{act && ACT_ASK[step] ? ACT_ASK[step][1] : ASK[step][1]}</p>
+        {step === "works" ? <Works list={note.works} act={act} onChange={(works) => save({ works })} /> : step === "troubles" ? <Troubles list={note.troubles} onChange={(troubles) => save({ troubles })} />
           : <Area label={PART_NAME[step]} rows={step === "insight" ? 3 : 7} max={step === "insight" ? LIMIT.insight : LIMIT.long} value={note[step]} hint={HINT[step]} onChange={(v) => save({ [step]: v })} hide />}
         <div className="ask-foot"><button className="btn main big" onClick={next}>{step === "insight" ? "기록 마치기" : has(note, step) ? "다음" : "건너뛰고 다음"}</button>{filled(note) > 0 && step !== "insight" && <button className="btn quiet big" onClick={() => open()}>여기까지 할게요</button>}</div>
         <Private />
@@ -80,13 +86,14 @@ function Rows<T extends { id: string }>({ r, name, children }: { r: ReturnType<t
     </div>
   );
 }
-function Works({ list, onChange }: { list: Work[]; onChange: (v: Work[]) => void }) {
-  const r = useRows<Work>(list, () => ({ id: newId(), kind: "프로젝트", title: "", what: "", role: "", link: "" }), onChange);
-  return <Rows r={r} name="과제·프로젝트">{(w) => <>
-    <div className="chips" role="group" aria-label="종류">{(["프로젝트", "과제"] as const).map((k) => <button key={k} aria-pressed={w.kind === k} onClick={() => r.set(w.id, { kind: k })}>{k}</button>)}</div>
+function Works({ list, act, onChange }: { list: Work[]; act: boolean; onChange: (v: Work[]) => void }) {
+  const r = useRows<Work>(list, () => ({ id: newId(), kind: act ? "활동" : "프로젝트", title: "", what: "", role: "", result: "", link: "" }), onChange);
+  return <Rows r={r} name={act ? "한 일" : "과제·프로젝트"}>{(w) => <>
+    {!act && <div className="chips" role="group" aria-label="종류">{(["프로젝트", "과제"] as const).map((k) => <button key={k} aria-pressed={w.kind === k} onClick={() => r.set(w.id, { kind: k })}>{k}</button>)}</div>}
     <label className="field">이름<input value={w.title} maxLength={LIMIT.title} onChange={(e) => r.set(w.id, { title: e.target.value })} placeholder="예: 캠퍼스 길찾기 앱" /></label>
     <Area label="무슨 문제를 풀었고 무엇을 만들었나요?" value={w.what} max={LIMIT.what} rows={4} onChange={(what) => r.set(w.id, { what })} hint="예: 건물 사이 계단을 피하는 길을 찾으려고 지도를 그래프로 바꾸고 최단 경로를 구했다." />
     <Area label="내가 맡은 일과 쓴 기술" value={w.role} max={LIMIT.role} onChange={(role) => r.set(w.id, { role })} hint="예: 4명 중 경로 탐색을 맡았다. Java로 다익스트라를 구현했다." />
+    <Area label="결과" value={w.result ?? ""} max={LIMIT.result} rows={2} onChange={(result) => r.set(w.id, { result })} hint="예: 길찾기 시간을 8초에서 0.3초로 줄였다. 발표 평가에서 1등을 했다." />
     <label className="field">링크<input value={w.link} maxLength={LIMIT.link} inputMode="url" onChange={(e) => r.set(w.id, { link: e.target.value })} placeholder="GitHub나 발표자료 주소 (없으면 비워 두세요)" /></label>
     {w.link.trim() && !safeLink(w.link) && <p className="err small">주소 형식이 아니라서 링크로 열리지 않아요.</p>}
   </>}</Rows>;
@@ -98,16 +105,16 @@ function Troubles({ list, onChange }: { list: Trouble[]; onChange: (v: Trouble[]
 }
 
 /** 과목 하나의 기록. 면접 직전에 읽기 쉽도록 한 문장 직관을 맨 위에 둔다 */
-export function NoteSheet({ n, onEdit, head }: { n: Note; onEdit?: (p: Part) => void; head?: React.Ref<HTMLHeadingElement> }) {
+export function NoteSheet({ n, onEdit, head, act }: { n: Note; act?: boolean; onEdit?: (p: Part) => void; head?: React.Ref<HTMLHeadingElement> }) {
   const H = onEdit ? "h1" : "h2";
-  const part = (p: Part, body: ReactNode) => (has(n, p) || onEdit) && (
+  const part = (p: Part, body: ReactNode) => (has(n, p) || (onEdit && (!act || ACT_PARTS.includes(p)))) && (
     <section key={p} className={"np np-" + p}><h3>{PART_NAME[p]}{onEdit && <button className="link" onClick={() => onEdit(p)} aria-label={`${PART_NAME[p]} ${has(n, p) ? "고치기" : "적기"}`}>{has(n, p) ? "고치기" : "적기"}</button>}</h3>{has(n, p) ? body : <p className="muted">아직 적지 않았어요.</p>}</section>);
   const dl = (rows: [string, string][]) => <dl>{rows.filter(([, v]) => v.trim()).map(([k, v]) => <div key={k}><dt>{k}</dt><dd className="pre">{v.trim()}</dd></div>)}</dl>;
   return (
     <article className="nb">
       <header><H ref={head} tabIndex={-1}>{n.title}</H><span>{semName(n.sem)}</span></header>
       {part("insight", <p className="pre">{n.insight.trim()}</p>)}
-      {part("works", realWorks(n).map((w) => { const u = safeLink(w.link); return <div key={w.id} className="entry"><h4><span className="tag line">{w.kind}</span>{w.title.trim() || "이름 없음"}</h4>{dl([["내용", w.what], ["내 역할", w.role]])}{u ? <a href={u} target="_blank" rel="noreferrer noopener">{w.link.trim()}</a> : w.link.trim() && <p>{w.link.trim()}</p>}</div>; }))}
+      {part("works", realWorks(n).map((w) => { const u = safeLink(w.link); return <div key={w.id} className="entry"><h4><span className="tag line">{w.kind}</span>{w.title.trim() || "이름 없음"}</h4>{dl([["내용", w.what], ["내 역할", w.role], ["결과", w.result ?? ""]])}{u ? <a href={u} target="_blank" rel="noreferrer noopener">{w.link.trim()}</a> : w.link.trim() && <p>{w.link.trim()}</p>}</div>; }))}
       {part("troubles", realTroubles(n).map((t) => <div key={t.id} className="entry">{dl([["문제", t.problem], ["시도", t.tried], ["해결", t.fix], ["배운 점", t.learned]])}</div>))}
       {part("exam", <p className="pre">{n.exam.trim()}</p>)}
       {part("study", <p className="pre">{n.study.trim()}</p>)}

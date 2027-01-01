@@ -85,7 +85,7 @@ export function Board() {
                 {SEMS.map((x) => {
                   const closed = drag?.kind === "course" && kind === "course" && !ix.isOpen(drag.code, x);
                   return <Cell key={x} sem={x} kind={kind} mob={mob === x} state={!drag ? "" : drag.kind !== kind ? "off" : closed ? "closed" : "ready"} onDrop={() => drop(x)}>
-                    {map.items.filter((i) => i.kind === kind && i.sem === x).sort(order(s)).map((i) => <Card key={i.id} i={i} s={s} marked={mark.includes(i.id)} noted={i.kind === "course" && filled(noteOf(st, i)) > 0} bad={checks.some((c) => c.level === "error" && c.items?.includes(i.id))} onOpen={() => (i.open ? open(x, "course", i) : setSel(i.id))} />)}
+                    {map.items.filter((i) => i.kind === kind && i.sem === x).sort(order(s)).map((i) => <Card key={i.id} i={i} s={s} marked={mark.includes(i.id)} noted={filled(noteOf(st, i)) > 0} bad={checks.some((c) => c.level === "error" && c.items?.includes(i.id))} onOpen={() => (i.open ? open(x, "course", i) : setSel(i.id))} />)}
                     <button className="add" onClick={() => open(x, kind)} aria-label={`${semName(x)} ${name} 추가`}><Plus /></button>
                   </Cell>;
                 })}
@@ -212,6 +212,7 @@ function Detail({ i, s, map, onClose }: { i: Item; s: Summary; map: SavedMap; on
         {(i.kind === "course" || (i.kind === "system" && i.credits > 0)) && <label className="field">인정 영역<select value={i.zone ?? ""} onChange={(e) => patchItem(i.id, { zone: (e.target.value || undefined) as Item["zone"] })}><option value="">자동으로 정하기</option>{(["t1", "t2", "gen", "free"] as const).filter((x) => x !== "t2" || map.track2).map((x) => <option key={x} value={x}>{x === "t1" ? trackName(map.track1) || "1트랙" : x === "t2" ? trackName(map.track2) : ZONE_LABEL[x]}</option>)}</select></label>}
         {z?.type === "선필교" && !ix.general.get(i.code ?? "")?.area && <label className="field">선택필수교양 영역<select value={i.area ?? ""} onChange={(e) => patchItem(i.id, { area: e.target.value || undefined })}><option value="">모르겠어요</option>{rules.areas.map((a) => <option key={a}>{a}</option>)}</select></label>}
       </div>
+      {i.kind !== "course" && !i.open && <div className="note-line"><span><b>이 활동에서 한 일</b><small>맡은 일과 결과를 적어 두면 포트폴리오에 쓸 수 있어요.</small></span><NoteButton i={i} /></div>}
       {i.kind === "course" && !i.open && <div className="note-line"><span><b>이 과목에서 배운 것</b><small>과제, 막혔던 점, 시험을 적어 면접 노트로 모아요.</small></span><NoteButton i={i} /></div>}
       <div className="row"><button className="btn main" onClick={onClose}>확인</button><button className="btn danger-line" onClick={() => { removeItem(i.id); onClose(); }}>로드맵에서 빼기</button></div>
     </Modal>
