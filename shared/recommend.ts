@@ -82,21 +82,125 @@ export function recommend(ix: Index, tags: Tags, picks: string[], career: string
 
 export const TRIALS = 100, TOP = 6;
 
+/** 입학 모집단위(제1트랙 가능 목록)에 속한 트랙들과 연결된 관심사를 먼저 추린다 */
+export function unitInterests(tags: Tags, allowedTrackIds?: string[]): { primary: Tags["interests"]; rest: Tags["interests"] } {
+  if (!allowedTrackIds?.length) return { primary: tags.interests, rest: [] };
+  const weights = new Map<string, number>();
+  for (const tid of allowedTrackIds) {
+    const t = tags.tracks[tid] ?? {};
+    for (const [id, v] of Object.entries(t)) {
+      weights.set(id, (weights.get(id) ?? 0) + v);
+    }
+  }
+  const primary = tags.interests
+    .filter((i) => (weights.get(i.id) ?? 0) > 0)
+    .sort((a, b) => (weights.get(b.id) ?? 0) - (weights.get(a.id) ?? 0));
+  if (!primary.length || primary.length === tags.interests.length) return { primary: tags.interests, rest: [] };
+  const inPrimary = new Set(primary.map((i) => i.id));
+  return { primary, rest: tags.interests.filter((i) => !inPrimary.has(i.id)) };
+}
+
+/**
+ * 제1트랙을 고른 뒤, 함께 엮을 제2트랙을 더 정교하게 추천한다.
+ * - 기본 추천 점수(관심사·직업·이수과목·성적)에 더해
+ * - 1트랙이 충분히 채우지 못한 '남은 관심사'를 보완해 주는 트랙에 가산점을 주고
+ * - 1트랙과 겹치는 과목 수(또는 무중복 융합) 근거를 함께 돌려준다.
+ */
+export function recommendSecondTrack(
+  ix: Index,
+  tags: Tags,
+  t1Id: string,
+  picks: string[],
+  career: string,
+  doneCodes: string[],
+  grades: Graded[] = [],
+): Match[] {
+  const t1 = ix.tracks.get(t1Id);
+  if (!t1) return recommend(ix, tags, picks, career, doneCodes, [], undefined, grades);
+  const baseMap = new Map(recommend(ix, tags, picks, career, doneCodes, [], undefined, grades).map((m) => [m.track.id, m]));
+  const label = new Map(tags.interests.map((i) => [i.id, i.label]));
+  const t1Tags = tags.tracks[t1Id] ?? {};
+  const uncovered = picks.filter((p) => (t1Tags[p] ?? 0) < 2);
+  const t1Codes = new Set(t1.courses.map((c) => c.code));
+
+  const norm = (m: Record<string, number>) => Math.sqrt(Object.values(m).reduce((a, v) => a + v * v, 0));
+  const n1 = norm(t1Tags);
+  const out: Match[] = [];
+  for (const track of ix.catalog.tracks) {
+    if (track.id === t1Id) continue;
+    const base = baseMap.get(track.id);
+    const t2Tags = tags.tracks[track.id] ?? {};
+    const reasons = base ? [...base.reasons] : [];
+    const parts: Parts = base ? { ...base.parts } : { pick: 0, type: 0, job: 0, done: 0, grade: 0 };
+    let score = base ? base.score : 0;
+
+    // 1트랙과 관심사 축이 얼마나 맞닿아 있는지 코사인 유사도로 계산한다
+    const n2 = norm(t2Tags);
+    const dot = Object.entries(t1Tags).reduce((a, [k, v]) => a + v * (t2Tags[k] ?? 0), 0);
+    const cosine = n1 && n2 ? dot / (n1 * n2) : 0;
+
+    // 1트랙이 약하게 다룬 사용자 관심사를 채워 주는 보완 트랙을 크게 우대한다
+    const fill = uncovered.filter((p) => (t2Tags[p] ?? 0) >= 2);
+    if (fill.length) {
+      score += fill.length * 4.5;
+      reasons.unshift(`1트랙에서 다루지 않은 '${fill.map((p) => label.get(p) ?? p).join(", ")}' 보완`);
+    }
+
+    if (score > 0) {
+      // 사용자가 고른 관심사와 맞물린 후보들 사이에서 1트랙과 자연스럽게 이어지는 트랙을 살짝 우대한다
+      score += cosine * 0.8;
+    } else if (cosine >= 0.35) {
+      // 관심사·직업 입력이 적더라도 1트랙과 결이 가까운 인접 트랙은 보조 후보로 살린다(단, 직접 일치 후보를 역전하지 않음)
+      const sharedInterest = Object.keys(t1Tags).filter((k) => (t1Tags[k] ?? 0) >= 2 && (t2Tags[k] ?? 0) >= 2);
+      score += cosine * 0.9;
+      if (sharedInterest.length) {
+        reasons.push(`1트랙과 같은 관심 축: ${sharedInterest.map((p) => label.get(p) ?? p).join(", ")}`);
+      }
+    }
+
+    if (score <= 0) continue;
+    // 예체능 실기 전공(동양화·서양화·무용·발레)은 타 계열 학생이 직접 공연·회화 진로를 고르지 않았다면 제2트랙 추천 상단에 올리지 않는다
+    if (ARTS_IDS.has(track.id) && !ARTS_IDS.has(t1Id) && !picks.includes("stage") && (parts.job ?? 0) < 4) {
+      continue;
+    }
+
+    const sharedCourses = track.courses.filter((c) => t1Codes.has(c.code)).length;
+    if (sharedCourses > 0 && track.college === t1.college) {
+      reasons.push(`1트랙과 겹치는 과목 ${sharedCourses}개 (같은 계열 심화)`);
+    } else if (sharedCourses === 0 && track.college !== t1.college) {
+      reasons.push("겹치는 과목 없이 폭넓게 융합");
+    }
+
+    out.push({ track, score, reasons, parts });
+  }
+  return out.sort((a, b) => b.score - a.score);
+}
+
 /** 희망 진로 글자에 자주 쓰이는 키워드와 관심사 id의 보조 연결 */
 const CAREER_HINTS: [RegExp, string[]][] = [
-  [/데이터|분석|bi|통계|ai|인공지능|머신러닝|딥러닝/i, ["data", "code"]],
+  [/ai|인공지능|머신러닝|딥러닝/i, ["ai", "code", "data"]],
+  [/데이터|분석|bi|통계/i, ["data", "ai", "code"]],
   [/보안|해킹|프라이버시|사이버|정보보호/i, ["security", "code"]],
-  [/앱|모바일|웹|개발|프로그래|소프트웨어|sw|프론트|백엔드|클라우드|서버|엔지니어/i, ["code", "security"]],
-  [/로봇|기계|반도체|전자|회로|임베디드|하드웨어|모빌리티/i, ["machine", "code"]],
-  [/ux|ui|디자인|시각|브랜드|일러스트|그래픽/i, ["visual", "video"]],
-  [/게임|영상|애니|콘텐츠|pd|유튜브|미디어|3d|vr|ar/i, ["video", "visual"]],
-  [/패션|뷰티|스타일|의류|md/i, ["fashion", "biz"]],
-  [/공간|인테리어|건축|도시|전시|vmd|부동산/i, ["space", "visual"]],
-  [/마케|경영|사업|기획|창업|전략|영업|컨설팅|pm|po/i, ["biz", "data", "money"]],
-  [/회계|금융|경제|재무|투자|무역|은행|세무|재경/i, ["money", "data"]],
+  [/앱|모바일|웹|개발|프로그래|소프트웨어|sw|프론트|백엔드|클라우드|서버|엔지니어/i, ["code", "ux", "security"]],
+  [/반도체|전자|회로|통신|임베디드|하드웨어/i, ["chip", "machine"]],
+  [/로봇|기계|모빌리티|자율주행|자동차|드론/i, ["machine", "ai", "chip"]],
+  [/물류|생산|품질|공정|스마트팩토리|컨설팅/i, ["ops", "data", "biz"]],
+  [/ux|ui|사용자 경험/i, ["ux", "visual"]],
+  [/디자인|시각|브랜드|일러스트|그래픽|회화/i, ["visual", "ux"]],
+  [/게임|vr|ar|3d|실감|캐릭터/i, ["vr", "video", "visual"]],
+  [/영상|애니|영화|콘텐츠|pd|유튜브|미디어/i, ["video", "story", "visual"]],
+  [/패션|스타일|의류|md/i, ["fashion", "biz"]],
+  [/뷰티|헤어|메이크업|화장품|피부|네일/i, ["beauty", "fashion"]],
+  [/공간|인테리어|건축|전시|vmd/i, ["space", "visual"]],
+  [/도시|교통|부동산|입지|상권/i, ["urban", "money", "policy"]],
+  [/무역|통상|해외|글로벌/i, ["global", "lang", "biz"]],
+  [/창업|스타트업|플랫폼/i, ["startup", "biz"]],
+  [/마케|경영|사업|기획|전략|영업|pm|po/i, ["biz", "data", "startup"]],
+  [/회계|금융|경제|재무|투자|은행|세무|재경/i, ["money", "data"]],
   [/공무|행정|정책|법|공기업|공공/i, ["policy", "people"]],
-  [/큐레이|역사|문학|글|출판|작가|도서|기록|에디터/i, ["story", "space"]],
-  [/한국어|영어|번역|통역|외국어|언어|글로벌/i, ["lang", "people"]],
+  [/도서|사서|기록|문헌|아카이브/i, ["archive", "story", "data"]],
+  [/큐레이|역사|문학|글|출판|작가|에디터|축제/i, ["story", "space", "archive"]],
+  [/한국어|영어|번역|통역|외국어|언어/i, ["lang", "people"]],
   [/교사|교육|상담|복지|가르|코치/i, ["people", "lang"]],
   [/무용|발레|연기|공연|무대|예술/i, ["stage", "visual"]],
 ];
@@ -131,9 +235,17 @@ export function relevantInterests(ix: Index, tags: Tags, career: string): { item
 }
 
 /** 한성대 1트랙 + 2트랙 조합이 심화인지 융합인지와 공개 자료 기반 조합 방향 설명 */
+const ARTS_IDS = new Set(["T40", "T41", "T42", "T43", "T44"]);
 export function comboSynergy(a?: Track, b?: Track): { kind: "심화 조합" | "융합 조합"; note: string } | null {
   if (!a || !b) return null;
   if (a.college === b.college) {
+    // 크리에이티브인문예술대학(HUM) 안에서도 인문학부(T33~T39)와 예술학부(T40~T44)는 성격이 달라 융합 조합으로 안내한다
+    if (a.college === "HUM" && ARTS_IDS.has(a.id) !== ARTS_IDS.has(b.id)) {
+      return {
+        kind: "융합 조합",
+        note: "예술 실기·창작 감각에 인문·문화 콘텐츠·기획 역량을 더해 예술기획·큐레이션·교육으로 넓히는 조합이에요.",
+      };
+    }
     return {
       kind: "심화 조합",
       note: "같은 단과대 안에서 인접한 두 트랙을 묶어 한 분야의 전문성을 깊게 파는 조합이에요.",
