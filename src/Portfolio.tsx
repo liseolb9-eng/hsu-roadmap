@@ -52,7 +52,7 @@ function Plan(p: P & { now: string }) {
   return (
     <article className="sheet land"><Head {...p} />
       <table className="sheet-grid"><thead><tr><th />{SEMS.map((x) => <th key={x}>{x[0]}학년 {x[2]}학기<small>{s.sems[x].credits}학점 · {s.sems[x].points}pt</small></th>)}</tr></thead>
-        <tbody>{ROWS.map(([k, n]) => <tr key={k}><th>{n}</th>{SEMS.map((x) => <td key={x}>{map.items.filter((i) => i.kind === k && i.sem === x).map((i) => <p key={i.id} className={i.done ? "d" : ""}>{i.done ? "✓ " : ""}{i.title}{gpa && i.grade ? ` ${i.grade}` : i.points ? ` ${i.points}pt` : ""}</p>)}</td>)}</tr>)}
+        <tbody>{ROWS.map(([k, n]) => <tr key={k}><th>{n}</th>{SEMS.map((x) => <td key={x}>{map.items.filter((i) => i.kind === k && i.sem === x).map((i) => <p key={i.id} className={i.done ? "d" : ""}>{i.done ? "✓ " : ""}{i.title}{gpa && i.grade ? ` ${i.grade}` : i.points ? ` ${i.points}pt` : i.kind === "system" && i.credits ? ` ${i.credits}학점` : ""}</p>)}</td>)}</tr>)}
           <tr><th>졸업 후 5년</th><td colSpan={8} className="pre">{map.after || "작성 전"}</td></tr></tbody></table>
       {(map.goals.why || map.goals.ask || todo.length > 0) && <div className="sheet-notes">
         {map.goals.why && <section><h3>고른 이유</h3><p className="pre">{map.goals.why}</p></section>}

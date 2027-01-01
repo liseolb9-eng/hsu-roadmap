@@ -1,5 +1,5 @@
 import { rules, step, type Index } from "./plan.ts";
-import { SEMS, type Item, type Roadmap } from "./types.ts";
+import { SEMS, credited, type Item, type Roadmap } from "./types.ts";
 
 /**
  * 남은 과목을 어느 학기에 들을지 정하는 최적화.
@@ -29,12 +29,13 @@ export function optimize(ix: Index, r: Pick<Roadmap, "items">, now: string, o: O
   const w = W[o.goal], start = Math.max(0, SEMS.indexOf(now)), pins = new Set(o.pins);
   const at = (s: string) => SEMS.indexOf(s);
   const cap = SEMS.map((s) => Math.min(rules.creditsPerSem, o.caps?.[s] ?? rules.creditsPerSem));
-  const courses = r.items.filter((i) => i.kind === "course" && at(i.sem) >= 0);
-  const loads = (list: Item[]) => Object.fromEntries(SEMS.map((s) => [s, list.reduce((a, i) => a + (i.kind === "course" && i.sem === s ? i.credits : 0), 0)]));
+  const courses = r.items.filter((i) => credited(i) && at(i.sem) >= 0);
+  const loads = (list: Item[]) => Object.fromEntries(SEMS.map((s) => [s, list.reduce((a, i) => a + (credited(i) && i.sem === s ? i.credits : 0), 0)]));
   const before = loads(r.items);
   const stay = (reason: string, impossible = true): OptResult => ({ impossible, ok: false, reason, items: r.items, moved: [], before, after: before, cost: 0, bound: 0, proven: false });
 
-  const fixed = courses.filter((i) => i.done || (pins.has(i.id) && at(i.sem) >= start)), free = courses.filter((i) => !fixed.includes(i) && i.credits > 0);
+  // 현장실습이나 교환학생은 학기가 정해진 일이라 옮기지 않는다
+  const fixed = courses.filter((i) => i.done || i.kind === "system" || (pins.has(i.id) && at(i.sem) >= start)), free = courses.filter((i) => !fixed.includes(i) && i.credits > 0);
   const base = SEMS.map((s) => fixed.reduce((a, i) => a + (i.sem === s ? i.credits : 0), 0));
   // 과목마다 갈 수 있는 학기와 1학점당 비용
   const unit = free.map((i) => {

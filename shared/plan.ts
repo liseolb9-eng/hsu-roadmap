@@ -1,5 +1,5 @@
 import rules from "../data/rules.json" with { type: "json" };
-import { SEMS, semName, type Catalog, type CourseType, type Item, type Offer, type Roadmap, type Track, type Zone } from "./types.ts";
+import { SEMS, credited, semName, type Catalog, type CourseType, type Item, type Offer, type Roadmap, type Track, type Zone } from "./types.ts";
 
 import trackRules from "../data/track-rules.json" with { type: "json" };
 
@@ -81,7 +81,7 @@ export function summarize(ix: Index, r: Pick<Roadmap, "track1" | "track2" | "ite
   };
   const zoneOf: Summary["zoneOf"] = new Map();
   const sems: Summary["sems"] = Object.fromEntries(SEMS.map((s) => [s, { credits: 0, done: 0, points: 0, donePoints: 0 }]));
-  const courses = r.items.filter((i) => i.kind === "course");
+  const courses = r.items.filter(credited);
   let gp = 0, gc = 0;
 
   // 같은 과목을 다시 들으면 학점은 한 번만 인정한다(마지막에 이수한 것 우선)
@@ -235,3 +235,9 @@ export function check(ix: Index, r: Roadmap, now: string, s = summarize(ix, r)):
 }
 export function josa(w: string) { const c = w.replace(/[)\]]+$/, "").charCodeAt(w.replace(/[)\]]+$/, "").length - 1); return c >= 0xac00 && c <= 0xd7a3 && (c - 0xac00) % 28 ? "이" : "가"; }
 export { MAJOR, GENERAL };
+
+/** 제도로 받을 학점만큼 필요 없어지는 자유선택 빈자리. 같은 학기의 자리를 먼저, 그다음은 뒤 학기의 자리를 고른다 */
+export function spareSlots(items: Item[], sem: string, credits: number): Item[] {
+  let left = credits;
+  return items.filter((i) => i.open && !i.done && i.zone === "free" && i.sem >= sem).sort((a, b) => Number(b.sem === sem) - Number(a.sem === sem) || b.sem.localeCompare(a.sem)).filter((i) => i.credits <= left && (left -= i.credits, true));
+}

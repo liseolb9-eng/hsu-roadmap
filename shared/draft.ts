@@ -1,5 +1,5 @@
 import { Index, isDeep, majorNeed, rules, step, summarize } from "./plan.ts";
-import { SEMS, type CourseType, type Item, type Offer, type Roadmap, type Track } from "./types.ts";
+import { SEMS, credited, type CourseType, type Item, type Offer, type Roadmap, type Track } from "./types.ts";
 
 export type CreditFocus = "major" | "general" | "md" | "balance";
 export interface DraftInput { track1: string; track2: string; career: string; now: string; path1?: string; path2?: string; keep?: Item[]; focus?: CreditFocus; areas?: string[]; skipGeneralReq?: boolean; skipMajorBasic?: boolean }
@@ -61,7 +61,7 @@ export function draft(ix: Index, d: DraftInput): Item[] {
   const start = Math.max(0, SEMS.indexOf(d.now));
   const sems = SEMS.slice(start);
   const load: Record<string, number> = Object.fromEntries(SEMS.map((s) => [s, 0]));
-  for (const i of items) if (i.kind === "course" && i.sem in load) load[i.sem] += i.credits;
+  for (const i of items) if (credited(i) && i.sem in load) load[i.sem] += i.credits;
   const taken = new Set(items.filter((i) => i.kind === "course" && i.code && i.grade !== "F").map((i) => i.code!));
   const doneTotal = summarize(ix, { track1: d.track1, track2: d.track2, items }).total.done;
   const target = Math.min(rules.creditsPerSem, Math.max(16, Math.ceil((rules.total - doneTotal) / sems.length)));

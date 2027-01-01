@@ -1,7 +1,7 @@
 import { useEffect, useMemo, useRef, useState, type DragEvent } from "react";
 import { check, rules, summarize, type Check, type Summary } from "../shared/plan.ts";
 import { SEMS, semName, type Item, type Kind } from "../shared/types.ts";
-import { addItems, canUndo, createMap, current, deleteMap, ix, moveItems, noteOf, pairName, patchItem, patchMap, removeItem, setCur, setItems, setRep, toast, track, trackName, undo, useStore, type SavedMap } from "./store.ts";
+import { addItems, canUndo, createMap, current, deleteMap, ix, moveItems, noteOf, pairName, patchItem, patchMap, removeItem, setCredits, setCur, setItems, setRep, systemOf, toast, track, trackName, undo, useStore, type SavedMap } from "./store.ts";
 import { CreditBar } from "./CreditBar.tsx";
 import { Drawer, type AddTarget } from "./Drawer.tsx";
 import { safeDraft } from "../shared/safe.ts";
@@ -16,6 +16,8 @@ import { PathPick } from "./Start.tsx";
 import { Down, Menu, Modal, Plus, SemSelect, TYPE_LABEL, TrackSelect, Undo, ZONE_LABEL, go } from "./ui.tsx";
 
 export const ROWS: [Kind, string][] = [["course", "교과"], ["extra", "비교과"], ["system", "학사제도"], ["external", "교외활동"]];
+/** 칸 이름만으로 알기 어려운 것에 붙이는 설명 */
+const ABOUT: Partial<Record<Kind, string>> = { extra: "포인트를 쌓는 학교 활동", system: "현장실습, 교환학생, 휴학 등", external: "학교 밖 활동" };
 export type DragData = { id: string; kind: Kind } | { add: Omit<Item, "id" | "sem">; code?: string };
 let dragging: DragData | null = null;
 const dragKind = () => (dragging ? ("id" in dragging ? dragging.kind : dragging.add.kind) : null);
@@ -79,7 +81,7 @@ export function Board() {
                 </th>); })}
               <th scope="col" className="after-col">졸업 후 5년</th></tr></thead>
             <tbody>{ROWS.map(([kind, name], ri) => (
-              <tr key={kind} className={"r-" + kind}><th scope="row" className="rowhead">{name}</th>
+              <tr key={kind} className={"r-" + kind}><th scope="row" className="rowhead">{name}{ABOUT[kind] && <small>{ABOUT[kind]}</small>}</th>
                 {SEMS.map((x) => {
                   const closed = drag?.kind === "course" && kind === "course" && !ix.isOpen(drag.code, x);
                   return <Cell key={x} sem={x} kind={kind} mob={mob === x} state={!drag ? "" : drag.kind !== kind ? "off" : closed ? "closed" : "ready"} onDrop={() => drop(x)}>
@@ -177,7 +179,7 @@ function Card({ i, s, onOpen, bad, marked, noted }: { noted: boolean; i: Item; s
       {/* Firefox는 button 안에서 끌기를 시작하지 못해 div로 둔다 */}
       <div className="card-body" role="button" tabIndex={0} onClick={onOpen} onKeyDown={(e) => { if (e.key === "Enter" || e.key === " ") { e.preventDefault(); onOpen(); } }}>
         <span className="card-title">{i.title}</span>
-        <span className="card-meta">{i.kind === "course" ? <><i className="dot" />{type} {i.credits}{i.grade && <b>{i.grade}</b>}{noted && <em>기록</em>}</> : i.points ? `${i.points}pt` : ""}</span>
+        <span className="card-meta">{i.kind === "course" ? <><i className="dot" />{type} {i.credits}{i.grade && <b>{i.grade}</b>}{noted && <em>기록</em>}</> : i.points ? `${i.points}pt` : i.credits ? `${i.credits}학점` : systemOf(i.title)?.credits ? "학점 미정" : ""}</span>
       </div>
       {!i.open && <input type="checkbox" checked={!!i.done} onChange={(e) => patchItem(i.id, { done: e.target.checked, grade: e.target.checked ? i.grade : undefined })} aria-label={`${i.title} ${i.kind === "course" ? "이수" : "완료"}`} />}
       <button type="button" className="card-del" onClick={(e) => { e.stopPropagation(); removeItem(i.id); }} aria-label={`${i.title} 빼기`} title="빼기">×</button>
@@ -199,6 +201,7 @@ function Detail({ i, s, map, onClose }: { i: Item; s: Summary; map: SavedMap; on
         {i.code && ix.catalog.timetable && ix.course(i.code) && <div><dt>실제로 열린 학기</dt><dd>{ix.course(i.code).open?.join(", ") ?? "최근 2년 시간표에 없어요. 학과에 확인하세요."}</dd></div>}
         {mods.length > 0 && <div><dt>모듈</dt><dd>{mods.join(", ")}</dd></div>}
       </dl>}
+      {i.kind === "system" && <SystemInfo i={i} />}
       <p className="flabel">학기 옮기기</p>
       <div className="sem-pick">{SEMS.map((x) => <button key={x} aria-pressed={x === i.sem} className={ix.isOpen(i.code, x) ? "" : "closed"} title={ix.isOpen(i.code, x) ? "" : "이 학기에는 열리지 않아요"} onClick={() => moveItems([{ id: i.id, sem: x }])}>{x}</button>)}</div>
       {i.code && ix.terms(i.code).length === 1 && <p className="muted small">{ix.terms(i.code)[0]}학기에만 열리는 과목이에요.</p>}
@@ -206,7 +209,7 @@ function Detail({ i, s, map, onClose }: { i: Item; s: Summary; map: SavedMap; on
       <div className="two">
         {i.kind === "course" && <label className="field">성적<Grade i={i} /></label>}
         {i.kind === "extra" && <label className="field">인정 포인트<input type="number" min={0} max={300} value={i.points ?? ""} onChange={(e) => patchItem(i.id, { points: Math.max(0, Number(e.target.value)) || undefined })} /></label>}
-        {i.kind === "course" && <label className="field">인정 영역<select value={i.zone ?? ""} onChange={(e) => patchItem(i.id, { zone: (e.target.value || undefined) as Item["zone"] })}><option value="">자동으로 정하기</option>{(["t1", "t2", "gen", "free"] as const).filter((x) => x !== "t2" || map.track2).map((x) => <option key={x} value={x}>{x === "t1" ? trackName(map.track1) || "1트랙" : x === "t2" ? trackName(map.track2) : ZONE_LABEL[x]}</option>)}</select></label>}
+        {(i.kind === "course" || (i.kind === "system" && i.credits > 0)) && <label className="field">인정 영역<select value={i.zone ?? ""} onChange={(e) => patchItem(i.id, { zone: (e.target.value || undefined) as Item["zone"] })}><option value="">자동으로 정하기</option>{(["t1", "t2", "gen", "free"] as const).filter((x) => x !== "t2" || map.track2).map((x) => <option key={x} value={x}>{x === "t1" ? trackName(map.track1) || "1트랙" : x === "t2" ? trackName(map.track2) : ZONE_LABEL[x]}</option>)}</select></label>}
         {z?.type === "선필교" && !ix.general.get(i.code ?? "")?.area && <label className="field">선택필수교양 영역<select value={i.area ?? ""} onChange={(e) => patchItem(i.id, { area: e.target.value || undefined })}><option value="">모르겠어요</option>{rules.areas.map((a) => <option key={a}>{a}</option>)}</select></label>}
       </div>
       {i.kind === "course" && !i.open && <div className="note-line"><span><b>이 과목에서 배운 것</b><small>과제, 막혔던 점, 시험을 적어 면접 노트로 모아요.</small></span><NoteButton i={i} /></div>}
@@ -214,6 +217,17 @@ function Detail({ i, s, map, onClose }: { i: Item; s: Summary; map: SavedMap; on
     </Modal>
   );
 }
+/** 학사제도가 뭐에 좋은지 알려 주고, 학점을 주는 제도면 받을 학점을 정하게 한다 */
+function SystemInfo({ i }: { i: Item }) {
+  const x = systemOf(i.title);
+  if (!x) return null;
+  return <div className="sys-info"><p>{x.good}</p><p className="muted small">{x.note}</p>
+    {x.credits && <><label className="inline">받을 학점 <CreditSelect name={i.title} range={x.credits} value={i.credits} onChange={(n) => setCredits(i, n)} /></label>
+      <p className="muted small">정하면 졸업 학점에 더해요. 실제로 인정되는 학점과 전공인지 자유선택인지는 담당 부서에 확인하세요.</p></>}</div>;
+}
+export const CreditSelect = ({ name, range, value, onChange }: { name: string; range: [number, number]; value: number; onChange: (n: number) => void }) => (
+  <select aria-label={`${name} 학점`} value={value} onChange={(e) => onChange(Number(e.target.value))}><option value={0}>아직 몰라요</option>{Array.from({ length: range[1] - range[0] + 1 }, (_, k) => range[0] + k).map((n) => <option key={n} value={n}>{n}학점</option>)}</select>
+);
 export const Grade = ({ i }: { i: Item }) => (
   <select aria-label={`${i.title} 성적`} value={i.grade ?? ""} onChange={(e) => patchItem(i.id, { grade: e.target.value || undefined, ...(e.target.value ? { done: true } : {}) })}><option value="">미입력</option>{[...Object.keys(rules.grades), "P"].map((g) => <option key={g}>{g}</option>)}</select>
 );
