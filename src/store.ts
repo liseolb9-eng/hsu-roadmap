@@ -218,7 +218,15 @@ export async function createMap(m: Partial<Roadmap>) {
   return made;
 }
 export async function setRep(id: string) { await flush(); await api("POST", `/roadmaps/${id}/rep`); set({ maps: state.maps.map((m) => ({ ...m, rep: m.id === id })) }); toast("대표 로드맵으로 정했어요."); }
-export async function deleteMap(id: string) { await flush(); await api("DELETE", `/roadmaps/${id}`); dirty.maps.delete(id); set({ cur: "" }); await load(); }
+export async function deleteMap(id: string) {
+  await flush();
+  await api("DELETE", `/roadmaps/${id}`);
+  dirty.maps.delete(id);
+  // 목록과 지금 보는 로드맵을 한 번에 바꾼다. 따로 바꾸면 그 사이에 없는 로드맵을 그리다가 화면이 비어 버린다
+  const maps = state.maps.filter((m) => m.id !== id);
+  set({ maps, cur: (maps.find((m) => m.rep) ?? maps[0])?.id ?? "" });
+  await load();
+}
 
 /* ---------- 과목 기록 ---------- */
 export const noteOf = (s: State, i: Pick<Item, "code" | "title">) => s.notes.find((n) => n.key === noteKey(i));
