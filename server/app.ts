@@ -31,7 +31,8 @@ export function createApp({ db, adminKey, dist, secure = false }: { db: Db; admi
     if (statSync(p).isDirectory()) return walk(p);
     const type = TYPES[extname(p)] ?? "application/octet-stream", body = readFileSync(p);
     const zip = /text|json|svg/.test(type) && body.length > 1000;
-    files.set("/" + relative(dist!, p), { body, gz: zip ? gzipSync(body) : undefined, type, immutable: p.includes("assets") });
+    // 윈도우는 경로를 \ 로 나누므로 주소에 맞게 / 로 바꾼다
+    files.set("/" + relative(dist!, p).replaceAll("\\", "/"), { body, gz: zip ? gzipSync(body) : undefined, type, immutable: p.includes("assets") });
   });
   if (dist && existsSync(dist)) walk(dist);
 
