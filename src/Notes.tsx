@@ -1,6 +1,7 @@
 import { useEffect, useMemo, useRef, useState, type ReactNode } from "react";
 import { newId } from "../shared/draft.ts";
 import { ACT_PARTS, LIMIT, PARTS, PART_NAME, QUESTIONS, bySem, emptyNote, filled, has, noteKey, realTroubles, realWorks, safeLink, search, toText, type Note, type Part, type Trouble, type Work } from "../shared/note.ts";
+import { CASE_QUESTIONS, answer, cases, pickedCases, type Case } from "../shared/portfolio.ts";
 import { SEMS, semName, type Item } from "../shared/types.ts";
 import { current, deleteNote, ix, noteOf, patchNote, toast, track, useStore } from "./store.ts";
 import { Empty, Modal, Rail, go, useRoute } from "./ui.tsx";
@@ -125,6 +126,8 @@ export function NoteSheet({ n, onEdit, head, act }: { n: Note; act?: boolean; on
 export function Interview() {
   const st = useStore(), map = current(st), [word, setWord] = useState(""), [mode, setMode] = useState<"course" | "ask">("course");
   const all = useMemo(() => st.notes.filter((n) => filled(n)).sort(bySem), [st.notes]), list = search(all, word);
+  // 포트폴리오 화면이 처음 여는 로드맵(대표)에서 고른 경험과 같게 한다
+  const rep = st.maps.find((m) => m.rep) ?? st.maps[0], picked = useMemo(() => (rep ? pickedCases(cases(st.notes), rep.goals.cases) : []), [st.notes, rep?.goals.cases]);
   const todo = (map?.items ?? []).filter((i) => i.kind === "course" && !i.open && (i.done || SEMS.indexOf(i.sem) <= SEMS.indexOf(st.now)) && !filled(noteOf(st, i))).sort((a, b) => SEMS.indexOf(b.sem) - SEMS.indexOf(a.sem));
   const file = () => {
     const d = new Date(), day = `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, "0")}-${String(d.getDate()).padStart(2, "0")}`;
@@ -137,7 +140,9 @@ export function Interview() {
       <style>{`@media print{@page{size:A4 portrait;margin:13mm}}`}</style>
       <div className="no-print interview-top">
         <p className="lead">면접 가기 전에 여기만 다시 보세요. 과목마다 무엇을 만들고, 어디서 막히고, 무엇이 남았는지 모아 두었어요.</p>
+        {picked.length > 0 && <section className="case-qs"><div className="page-head"><h2>포트폴리오에 넣은 경험</h2><a className="link" href="#/portfolio">경험 바꾸기</a></div><p className="muted small">면접관은 낸 포트폴리오를 보고 물어요. 소리 내어 답해 본 다음, 질문을 눌러 내가 적어 둔 재료와 비교해 보세요. 질문은 개발팀이 고른 예시예요.</p>{picked.map((c) => <CaseQuestions key={c.id} c={c} />)}</section>}
         {all.length > 0 && <>
+          <h2 className="all-notes">모든 기록</h2>
           <div className="row between"><div className="chips" role="group" aria-label="보는 방법"><button aria-pressed={mode === "course"} onClick={() => setMode("course")}>과목별로 보기</button><button aria-pressed={mode === "ask"} onClick={() => setMode("ask")}>예상 질문으로 연습</button></div>
             <div className="row"><button className="btn" onClick={file}>글 파일로 저장</button><button className="btn main" onClick={() => { track("면접 노트 저장"); window.print(); }}>인쇄하거나 PDF로 저장</button></div></div>
           <p className="muted small">이어하기 코드를 잃어버리면 기록을 되찾을 수 없어요. 학기가 끝날 때마다 파일로 저장해 두세요.</p>
@@ -150,6 +155,17 @@ export function Interview() {
       </>}
       {todo.length > 0 && !word && <section className="todo-notes no-print"><h2>아직 기록이 없는 과목 <small>{todo.length}개</small></h2><div className="opts wrap">{todo.map((i) => <a key={i.id} className="opt-chip" href={noteLink(i, "works")}>{i.title}</a>)}</div></section>}
     </div>
+  );
+}
+function CaseQuestions({ c }: { c: Case }) {
+  const ready = CASE_QUESTIONS.filter((x) => answer(x, c).length).length;
+  return (
+    <article className="case-q"><h3>{c.work.title.trim() || "이름 없음"}<small>{c.note.title}, {semName(c.note.sem)}</small><em>{ready === CASE_QUESTIONS.length ? "재료를 모두 모았어요" : `재료 ${ready}/${CASE_QUESTIONS.length}`}</em></h3>
+      {CASE_QUESTIONS.map((x) => { const a = answer(x, c); return (
+        <details key={x.q} className="q"><summary>{x.q}{!a.length && <small>아직 없음</small>}</summary>
+          {a.length ? <div className="case-a">{a.map((p, i) => <p key={i} className="pre"><b>{p.label} </b>{p.text.trim()}</p>)}</div> : <p className="case-a muted">이 질문에 쓸 내용이 아직 없어요. <a href={`#/term/note?k=${encodeURIComponent(c.note.key)}&s=${x.part}`}>지금 적기</a></p>}
+        </details>); })}
+    </article>
   );
 }
 function Question({ q, from, notes }: (typeof QUESTIONS)[number] & { notes: Note[] }) {

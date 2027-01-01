@@ -403,3 +403,9 @@ input.ask-input[aria-label]{min-height:64px;font-size:19px;padding:14px 20px;bac
 @media (min-width:1080px){.job{grid-template-columns:370px minmax(0,1fr);gap:32px}}
 @media screen and (max-width:640px){.job .sheet-wrap{margin:0}.job-sheet{padding:24px 18px}.job-top,.case-top{display:grid;gap:8px}.job-top ul,.case-top span{text-align:left}.case dl>div{grid-template-columns:1fr;gap:1px}}
 @media print{.job{display:block}.job-sheet{max-width:none;gap:15px;line-height:1.5;font-size:13px}.job-sheet .case{gap:8px;padding-top:14px}.job-sheet .case dl{gap:5px}.job-acts{break-inside:avoid;padding-top:12px}.case dl>div,.job-skills li,.job-acts li{break-inside:avoid}.case-top{break-after:avoid}}
+
+.case-qs{display:grid;gap:14px}.case-qs h2,.all-notes{font-size:20px}.all-notes{margin-top:18px}
+.case-q{border:1px solid var(--line);border-top:4px solid var(--t1);border-radius:0 0 14px 14px;padding:18px 22px 6px}.case-q h3{display:flex;align-items:baseline;flex-wrap:wrap;gap:2px 10px;font-size:18px;margin-bottom:6px}.case-q h3 small{font-weight:500;color:var(--ink2);font-size:13px}.case-q h3 em{margin-left:auto;font-style:normal;font-size:13px;font-weight:600;color:var(--t1)}
+.case-q .q:last-child{border-bottom:0}.case-q .q summary{font-size:16px;font-weight:600;padding:13px 2px;cursor:pointer;justify-content:flex-start}.case-q .q summary::before{content:"";flex:none;width:7px;height:7px;border:solid var(--t1);border-width:0 2px 2px 0;transform:rotate(-45deg);transition:transform .18s;align-self:center}.case-q .q[open] summary::before{transform:rotate(45deg)}.case-q .q summary small{margin-left:auto}
+.case-a{display:grid;gap:6px;background:var(--soft);border-radius:10px;padding:13px 16px;margin:0 0 14px 21px}
+@media screen and (max-width:640px){.case-q{padding:16px 16px 4px}.case-q h3 em{margin-left:0}.case-a{margin-left:0}}

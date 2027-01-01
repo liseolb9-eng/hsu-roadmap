@@ -3,7 +3,7 @@ import assert from "node:assert/strict";
 import { readFileSync } from "node:fs";
 import { Index } from "../shared/plan.ts";
 import { emptyNote, mergeNote, toText, type Note } from "../shared/note.ts";
-import { cases, missing, otherActs, parseSkills, pickedCases, saveCases, saveSkills, skillIdeas } from "../shared/portfolio.ts";
+import { CASE_QUESTIONS, answer, unsure, cases, missing, otherActs, parseSkills, pickedCases, saveCases, saveSkills, skillIdeas } from "../shared/portfolio.ts";
 import { cleanGoals, cleanNote } from "../server/validate.ts";
 import type { Item } from "../shared/types.ts";
 
@@ -45,4 +45,13 @@ test("대표 경험에 쓴 활동은 그 밖의 활동에서 빼고, 마치지 �
   const act = (id: string, title: string, done = true): Item => ({ id, kind: "external", sem: "3-1", title, credits: 0, done });
   const used = cases([note("t:공모전", [work("a")])]);
   assert.deepEqual(otherActs([act("1", "공모전"), act("2", "봉사활동"), act("3", "인턴십", false)], used).map((i) => i.title), ["봉사활동"]);
+});
+
+test("포트폴리오 질문의 답변 재료는 학생이 적은 것에서만 나오고, 빈칸은 비었다고 알린다", () => {
+  const [full] = cases([note("A", [work("a")])]), [bare] = cases([note("B", [work("b", { what: "", role: "", result: undefined })], [])]);
+  const mine = ["문제", "역할", "결과", "느림", "힙"];
+  for (const x of CASE_QUESTIONS) { assert.ok(answer(x, full).every((p) => mine.includes(p.text)), x.q); assert.equal(answer(x, bare).length, 0, x.q); }
+  assert.equal(CASE_QUESTIONS.filter((x) => answer(x, full).length).length, 4);
+  const [two] = cases([note("C", [work("a"), work("b")])]);
+  assert.ok(unsure(two) && !missing(two).includes("fix") && !unsure(full));
 });

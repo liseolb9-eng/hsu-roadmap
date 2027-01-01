@@ -1,6 +1,6 @@
 import { useMemo, useState, type ReactNode } from "react";
 import { check, rules, summarize } from "../shared/plan.ts";
-import { MAX_CASES, MAX_SKILLS, SKILL, cases, missing, otherActs, parseSkills, pickedCases, ranked, saveCases, saveSkills, skillIdeas, type Case, type Skill } from "../shared/portfolio.ts";
+import { MAX_CASES, MAX_SKILLS, SKILL, cases, missing, otherActs, parseSkills, pickedCases, ranked, saveCases, saveSkills, skillIdeas, unsure, type Case, type Skill } from "../shared/portfolio.ts";
 import { LIMIT, safeLink } from "../shared/note.ts";
 import { SEMS, semName } from "../shared/types.ts";
 import { ix, pairName, patchMap, patchNote, track, useStore, view } from "./store.ts";
@@ -97,6 +97,7 @@ function Job({ map, name, setName, gpa, s, goal }: P & { setName: (v: string) =>
                 {on && <div className="case-fill">
                   <label className="field">결과<textarea rows={2} maxLength={LIMIT.result} value={c.work.result ?? ""} onChange={(e) => patchNote(c.note, { works: c.note.works.map((w) => (w.id === c.work.id ? { ...w, result: e.target.value } : w)) })} placeholder="숫자로 적을 수 있나요? 예: 8초에서 0.3초로 줄였다" /></label>
                   {gaps.length > 0 && <p className="small">비어 있어요: {gaps.map((k) => <a key={k} href={`#/term/note?k=${encodeURIComponent(c.note.key)}&s=${ASK[k][1]}`}>{ASK[k][0]} 적기</a>)}</p>}
+                  {unsure(c) && <p className="small muted">이 과목은 프로젝트가 여러 개라 막혔던 점을 자동으로 잇지 못했어요. 필요하면 ‘내 역할’에 함께 적어 주세요.</p>}
                 </div>}
               </li>); })}</ul></>}
         </section>
