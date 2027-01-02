@@ -1,6 +1,6 @@
 import { summarize, type Index } from "./plan.ts";
 import { noteKey, realTroubles, realWorks, type Note, type Part, type Piece, type Trouble, type Work } from "./note.ts";
-import { SEMS, type Item, type Roadmap } from "./types.ts";
+import { SEMS, semName, type Item, type Roadmap } from "./types.ts";
 
 /** 취업용 포트폴리오에 넣을 대표 경험 하나. 과목이나 활동에 적어 둔 기록에서만 만든다 */
 export interface Case { id: string; note: Note; work: Work; trouble?: Trouble }
@@ -60,4 +60,115 @@ export const saveSkills = (l: Skill[]) => l.map((x) => `${x.name.replace(/[\t\n]
 export function otherActs(items: Item[], used: Case[]): Item[] {
   const keys = new Set(used.map((c) => c.note.key));
   return items.filter((i) => i.done && i.kind !== "course" && !keys.has(noteKey(i))).sort((a, b) => SEMS.indexOf(b.sem) - SEMS.indexOf(a.sem));
+}
+
+export interface ExportMeta { name?: string; mail?: string; link?: string; gpa?: boolean; pairName: string }
+
+/** 지금까지 작성한 과목·과제·프로젝트·활동 기록을 마크다운 CV(이력서) 텍스트로 추출한다 */
+export function toCvMarkdown(
+  ix: Index,
+  map: Pick<Roadmap, "career" | "track1" | "track2" | "items" | "after" | "goals">,
+  s: ReturnType<typeof summarize>,
+  list: Case[],
+  meta: ExportMeta,
+): string {
+  const lines: string[] = [];
+  const title = meta.name?.trim() ? `${meta.name.trim()} — CV` : "진로 CV (이력서)";
+  lines.push(`# ${title}`);
+  if (map.career.trim()) lines.push(`- **희망 진로:** ${map.career.trim()}`);
+  lines.push(`- **소속:** 한성대학교 ${meta.pairName}`);
+  lines.push(`- **이수 현황:** ${s.total.done}/${s.total.need}학점 · 비교과 ${s.points.done}/${s.points.need}pt${meta.gpa && s.gpa !== null ? ` · 평점 ${s.gpa.toFixed(2)} / 4.5` : ""}`);
+  if (meta.mail?.trim()) lines.push(`- **이메일:** ${meta.mail.trim()}`);
+  if (meta.link?.trim()) lines.push(`- **링크:** ${meta.link.trim()}`);
+  lines.push("");
+
+  const skills = map.goals.skills ? parseSkills(map.goals.skills) : skillIdeas(ix, map).slice(0, MAX_SKILLS);
+  if (skills.length) {
+    lines.push("## 핵심 역량");
+    for (const sk of skills) lines.push(`- **${sk.name}:** ${sk.proof}`);
+    lines.push("");
+  }
+
+  lines.push("## 과제 · 프로젝트");
+  if (list.length) {
+    for (const c of list) {
+      const w = c.work, t = c.trouble;
+      lines.push(`### ${w.title.trim() || "이름 없음"} (${c.note.title} · ${semName(c.note.sem)})`);
+      if (w.what.trim()) lines.push(`- **내용:** ${w.what.trim()}`);
+      if (w.role.trim()) lines.push(`- **역할:** ${w.role.trim()}`);
+      if (t?.fix.trim()) lines.push(`- **문제 해결:** ${t.fix.trim()}`);
+      if (w.result?.trim()) lines.push(`- **결과:** ${w.result.trim()}`);
+      if (w.link.trim()) lines.push(`- **링크:** ${w.link.trim()}`);
+      lines.push("");
+    }
+  } else {
+    lines.push("- 기록된 과제·프로젝트가 아직 없습니다. 로드맵이나 이번 학기 탭에서 과목 기록을 남겨 보세요.", "");
+  }
+
+  const courses = map.items.filter((i) => i.kind === "course" && i.done && !i.open && i.grade !== "F" && ["t1", "t2"].includes(s.zoneOf.get(i.id)?.zone ?? ""));
+  if (courses.length) {
+    lines.push("## 주요 이수 전공 과목");
+    lines.push(courses.slice(0, 12).map((i) => `${i.title}${meta.gpa && i.grade ? `(${i.grade})` : ""}`).join(", "), "");
+  }
+
+  const acts = otherActs(map.items, list);
+  if (acts.length) {
+    lines.push("## 비교과 · 교외활동 · 학사제도");
+    for (const a of acts) lines.push(`- ${semName(a.sem)} | ${a.title}${a.points ? ` (${a.points}pt)` : ""}`);
+    lines.push("");
+  }
+
+  if (map.goals.why?.trim() || map.after.trim()) {
+    lines.push("## 진로 방향 및 계획");
+    if (map.goals.why?.trim()) lines.push(map.goals.why.trim(), "");
+    if (map.after.trim()) lines.push(map.after.trim(), "");
+  }
+
+  return lines.join("\n").trim() + "\n";
+}
+
+/** 대표 과제·프로젝트를 문제-역할-해결-결과 형식의 마크다운 포트폴리오로 추출한다 */
+export function toPortfolioMarkdown(
+  map: Pick<Roadmap, "career" | "items" | "goals">,
+  s: ReturnType<typeof summarize>,
+  skills: Skill[],
+  picked: Case[],
+  meta: ExportMeta,
+): string {
+  const lines: string[] = [];
+  lines.push(`# ${meta.name?.trim() ? `${meta.name.trim()} 포트폴리오` : "진로 포트폴리오"}`);
+  if (map.career.trim()) lines.push(`> 희망 직무: **${map.career.trim()}**`);
+  lines.push(`한성대학교 ${meta.pairName}${meta.gpa && s.gpa !== null ? ` · 평점 ${s.gpa.toFixed(2)} / 4.5` : ""}`);
+  if (meta.mail?.trim() || meta.link?.trim()) lines.push([meta.mail?.trim(), meta.link?.trim()].filter(Boolean).join(" · "));
+  lines.push("");
+  if (map.goals.intro?.trim()) lines.push(map.goals.intro.trim(), "");
+  if (skills.length) {
+    lines.push("## 핵심 역량");
+    for (const sk of skills) lines.push(`- **${sk.name}:** ${sk.proof}`);
+    lines.push("");
+  }
+  lines.push("## 대표 프로젝트 · 과제");
+  if (picked.length) {
+    for (const c of picked) {
+      const w = c.work, t = c.trouble;
+      lines.push(`### ${w.title.trim() || "이름 없음"} — ${c.note.title} (${semName(c.note.sem)})`);
+      if (w.what.trim()) lines.push(`- **문제 및 구현:** ${w.what.trim()}`);
+      if (w.role.trim()) lines.push(`- **내 역할:** ${w.role.trim()}`);
+      if (t?.problem.trim()) lines.push(`- **막힌 점:** ${t.problem.trim()}`);
+      if (t?.fix.trim()) lines.push(`- **해결:** ${t.fix.trim()}`);
+      if (w.result?.trim()) lines.push(`- **결과:** ${w.result.trim()}`);
+      if (t?.learned.trim()) lines.push(`- **배운 점:** ${t.learned.trim()}`);
+      if (w.link.trim()) lines.push(`- **링크:** ${w.link.trim()}`);
+      lines.push("");
+    }
+  } else {
+    lines.push("- 기록된 프로젝트·과제가 아직 없습니다.", "");
+  }
+  const acts = otherActs(map.items, picked);
+  if (acts.length) {
+    lines.push("## 그 밖의 활동");
+    for (const a of acts) lines.push(`- ${semName(a.sem)} — ${a.title}`);
+    lines.push("");
+  }
+  return lines.join("\n").trim() + "\n";
 }

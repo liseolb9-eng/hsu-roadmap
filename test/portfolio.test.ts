@@ -3,7 +3,8 @@ import assert from "node:assert/strict";
 import { readFileSync } from "node:fs";
 import { Index } from "../shared/plan.ts";
 import { emptyNote, mergeNote, toText, type Note } from "../shared/note.ts";
-import { CASE_QUESTIONS, answer, unsure, cases, missing, otherActs, parseSkills, pickedCases, saveCases, saveSkills, skillIdeas } from "../shared/portfolio.ts";
+import { CASE_QUESTIONS, answer, unsure, cases, missing, otherActs, parseSkills, pickedCases, saveCases, saveSkills, skillIdeas, toCvMarkdown, toPortfolioMarkdown } from "../shared/portfolio.ts";
+import { summarize } from "../shared/plan.ts";
 import { cleanGoals, cleanNote } from "../server/validate.ts";
 import type { Item } from "../shared/types.ts";
 
@@ -54,4 +55,25 @@ test("포트폴리오 질문의 답변 재료는 학생이 적은 것에서만 �
   assert.equal(CASE_QUESTIONS.filter((x) => answer(x, full).length).length, 4);
   const [two] = cases([note("C", [work("a"), work("b")])]);
   assert.ok(unsure(two) && !missing(two).includes("fix") && !unsure(full));
+});
+
+test("작성한 과제·프로젝트와 이수내역을 마크다운 CV와 포트폴리오로 추출한다", () => {
+  const t = ix.catalog.tracks.find((x) => x.name === "빅데이터트랙")!;
+  const items: Item[] = [
+    ...t.courses.slice(0, 3).map((c, n) => ({ id: "c" + n, kind: "course" as const, sem: "2-1", title: ix.course(c.code).name, code: c.code, credits: 3, done: true, grade: "A+" })),
+    { id: "e1", kind: "external", sem: "3-1", title: "AI 해커톤", credits: 0, done: true },
+  ];
+  const map = { career: "데이터 분석가", track1: t.id, track2: "", items, after: "데이터 팀 입사", goals: {} };
+  const s = summarize(ix, map);
+  const all = cases([note("자료구조", [work("캠퍼스 길찾기", { result: "0.3초 단축" })])]);
+  const skills = skillIdeas(ix, map);
+  const cv = toCvMarkdown(ix, map, s, all, { name: "정한솔", gpa: true, pairName: t.name });
+  assert.match(cv, /# 정한솔 — CV/);
+  assert.match(cv, /캠퍼스 길찾기/);
+  assert.match(cv, /0\.3초 단축/);
+  assert.match(cv, /AI 해커톤/);
+  const pf = toPortfolioMarkdown(map, s, skills, all, { name: "정한솔", gpa: true, pairName: t.name });
+  assert.match(pf, /# 정한솔 포트폴리오/);
+  assert.match(pf, /해결:.*힙/);
+  assert.match(pf, /결과:.*0\.3초 단축/);
 });

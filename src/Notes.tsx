@@ -140,7 +140,7 @@ export function Interview() {
       <style>{`@media print{@page{size:A4 portrait;margin:13mm}}`}</style>
       <div className="no-print interview-top">
         <p className="lead">면접 가기 전에 여기만 다시 보세요. 과목마다 무엇을 만들고, 어디서 막히고, 무엇이 남았는지 모아 두었어요.</p>
-        {picked.length > 0 && <section className="case-qs"><div className="page-head"><h2>포트폴리오에 넣은 경험</h2><a className="link" href="#/portfolio">경험 바꾸기</a></div><p className="muted small">면접관은 낸 포트폴리오를 보고 물어요. 소리 내어 답해 본 다음, 질문을 눌러 내가 적어 둔 재료와 비교해 보세요. 질문은 개발팀이 고른 예시예요.</p>{picked.map((c) => <CaseQuestions key={c.id} c={c} />)}</section>}
+        {picked.length > 0 && <section className="case-qs"><div className="page-head"><h2>포트폴리오에 넣은 경험</h2><a className="link" href="#/portfolio?form=job">경험 바꾸기</a></div><p className="muted small">면접관은 낸 포트폴리오를 보고 물어요. 소리 내어 답해 본 다음, 질문을 눌러 내가 적어 둔 재료와 비교해 보세요. 질문은 개발팀이 고른 예시예요.</p>{picked.map((c) => <CaseQuestions key={c.id} c={c} />)}</section>}
         {all.length > 0 && <>
           <h2 className="all-notes">모든 기록</h2>
           <div className="row between"><div className="chips" role="group" aria-label="보는 방법"><button aria-pressed={mode === "course"} onClick={() => setMode("course")}>과목별로 보기</button><button aria-pressed={mode === "ask"} onClick={() => setMode("ask")}>예상 질문으로 연습</button></div>
