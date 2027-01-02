@@ -1,173 +1,245 @@
 {
- "note": "관심사와 트랙을 잇는 점수는 개발팀이 트랙 소개를 읽고 정한 값입니다. 학교 공식 자료가 아니며 이 파일에서 바꿀 수 있습니다.",
+ "note": "관심사와 트랙을 잇는 점수는 한성대 49개 트랙·전공 소개와 진로 자료를 기준으로 개발팀이 정한 값입니다. 학교 공식 자료가 아니며 이 파일에서 바꿀 수 있습니다.",
  "interests": [
   {
    "id": "code",
-   "label": "코드로 뭔가 만들기",
+   "label": "앱·웹·서버 소프트웨어 개발하기",
+   "types": "IR"
+  },
+  {
+   "id": "ai",
+   "label": "AI 모델·알고리즘 연구하고 만들기",
    "types": "IR"
   },
   {
    "id": "data",
-   "label": "숫자·데이터에서 답 찾기",
+   "label": "숫자·데이터로 패턴과 답 찾기",
    "types": "IC"
   },
   {
-   "id": "machine",
-   "label": "기계·로봇·회로 다루기",
+   "id": "vr",
+   "label": "게임·VR·인터랙티브 콘텐츠 개발하기",
+   "types": "AI"
+  },
+  {
+   "id": "security",
+   "label": "해킹 방어·사이버 보안·안전 지키기",
+   "types": "CI"
+  },
+  {
+   "id": "chip",
+   "label": "반도체·전자회로·통신 시스템 다루기",
    "types": "RI"
   },
   {
+   "id": "machine",
+   "label": "로봇·기계·모빌리티 설계하고 움직이기",
+   "types": "RI"
+  },
+  {
+   "id": "ops",
+   "label": "생산·물류·품질 프로세스 최적화하기",
+   "types": "RC"
+  },
+  {
    "id": "money",
-   "label": "돈과 시장의 흐름 읽기",
+   "label": "금융·투자·회계·경제 흐름 읽기",
    "types": "EC"
   },
   {
-   "id": "biz",
-   "label": "사업 기획하고 운영하기",
+   "id": "global",
+   "label": "국제무역·해외영업·글로벌 시장 개척하기",
    "types": "ES"
   },
   {
+   "id": "biz",
+   "label": "마케팅·브랜드·인사·신사업 기획하고 운영하기",
+   "types": "ES"
+  },
+  {
+   "id": "startup",
+   "label": "아이디어로 스타트업·디지털 서비스 창업하기",
+   "types": "EA"
+  },
+  {
    "id": "policy",
-   "label": "사회 문제와 제도 고민하기",
+   "label": "법·행정·공공정책으로 사회 문제 풀기",
    "types": "SE"
   },
   {
+   "id": "urban",
+   "label": "도시·교통·부동산 입지와 상권 기획하기",
+   "types": "ER"
+  },
+  {
+   "id": "ux",
+   "label": "앱·웹 화면(UX/UI)과 사용자 경험 설계하기",
+   "types": "AI"
+  },
+  {
    "id": "visual",
-   "label": "그림 그리기·디자인하기",
+   "label": "브랜드·그래픽·회화 작품으로 시각화하기",
    "types": "A"
   },
   {
    "id": "video",
-   "label": "영상·게임·캐릭터 만들기",
+   "label": "영상·애니메이션·영화 제작하고 연출하기",
    "types": "AE"
   },
   {
    "id": "fashion",
-   "label": "패션·뷰티 스타일링",
+   "label": "패션·의류 디자인하고 스타일링·MD 기획하기",
+   "types": "AE"
+  },
+  {
+   "id": "beauty",
+   "label": "헤어·메이크업·뷰티 브랜드 매니지먼트하기",
    "types": "AE"
   },
   {
    "id": "space",
-   "label": "공간과 도시 꾸미기",
+   "label": "실내·무대 공간과 전시·매장(VMD) 연출하기",
    "types": "AR"
   },
   {
    "id": "story",
-   "label": "글·역사·이야기 다루기",
+   "label": "글·문학·역사·문화예술 콘텐츠 기획하기",
    "types": "AI"
   },
   {
+   "id": "archive",
+   "label": "지식·도서관·디지털 기록물 큐레이션하기",
+   "types": "CI"
+  },
+  {
    "id": "lang",
-   "label": "외국어로 소통하기",
+   "label": "영어·외국어로 번역·통역·소통하기",
    "types": "SA"
   },
   {
    "id": "people",
-   "label": "사람을 가르치고 돕기",
-   "types": "S"
+   "label": "한국어·외국어·다문화 교육하고 독서·언어 지도하기",
+   "types": "SA"
   },
   {
    "id": "stage",
-   "label": "몸으로 표현하고 무대에 서기",
+   "label": "무용·발레 공연 창작하고 예술·실기 지도하기",
    "types": "AS"
-  },
-  {
-   "id": "security",
-   "label": "보안·안전 지키기",
-   "types": "CI"
   }
  ],
  "tracks": {
   "T01": {
    "code": 3,
-   "machine": 1
+   "chip": 2,
+   "ux": 1,
+   "security": 1
   },
   "T02": {
    "data": 3,
+   "ai": 3,
    "code": 2
   },
   "T03": {
+   "vr": 3,
    "code": 3,
-   "video": 3
+   "video": 2
   },
   "T04": {
    "code": 3,
-   "visual": 1
+   "ux": 2,
+   "security": 1
   },
   "T05": {
-   "machine": 3,
+   "chip": 3,
+   "machine": 2,
    "code": 1
   },
   "T06": {
-   "machine": 3
+   "chip": 3,
+   "machine": 2
   },
   "T07": {
    "machine": 3,
-   "visual": 1
+   "ops": 2,
+   "chip": 1
   },
   "T08": {
    "machine": 3,
+   "ai": 3,
    "code": 2
   },
   "T09": {
-   "data": 2,
+   "ops": 3,
    "biz": 2,
+   "data": 2,
    "machine": 1
   },
   "T10": {
    "data": 3,
-   "code": 1,
-   "biz": 1
+   "ai": 2,
+   "ops": 2,
+   "code": 1
   },
   "T11": {
-   "lang": 2,
+   "global": 3,
    "money": 2,
-   "biz": 2
+   "ops": 2,
+   "lang": 1
   },
   "T12": {
+   "global": 3,
    "biz": 3,
    "lang": 2
   },
   "T13": {
    "money": 3,
-   "data": 2
+   "data": 2,
+   "biz": 1
   },
   "T14": {
    "money": 3,
-   "data": 1
+   "data": 2,
+   "policy": 1
   },
   "T15": {
    "policy": 3,
-   "people": 1
+   "urban": 1
   },
   "T16": {
    "policy": 3,
-   "story": 1
+   "story": 1,
+   "security": 1
   },
   "T17": {
-   "space": 2,
-   "money": 3
+   "urban": 3,
+   "money": 3,
+   "space": 1
   },
   "T18": {
-   "space": 3,
+   "urban": 3,
    "policy": 2,
+   "space": 2,
    "data": 1
   },
   "T19": {
    "biz": 3,
-   "people": 1
+   "startup": 2,
+   "money": 1
   },
   "T20": {
    "data": 3,
-   "biz": 2
+   "biz": 3,
+   "startup": 2
   },
   "T21": {
    "money": 3,
-   "biz": 1
+   "biz": 1,
+   "data": 1
   },
   "T22": {
    "fashion": 3,
-   "biz": 2
+   "biz": 3,
+   "beauty": 1
   },
   "T23": {
    "fashion": 3,
@@ -175,105 +247,142 @@
   },
   "T24": {
    "fashion": 3,
-   "visual": 1,
-   "video": 1
+   "video": 2,
+   "visual": 2,
+   "beauty": 1
   },
   "T25": {
    "visual": 3,
-   "video": 2
+   "video": 2,
+   "ux": 2,
+   "vr": 1
   },
   "T26": {
-   "visual": 3
+   "visual": 3,
+   "biz": 1
   },
   "T27": {
    "video": 3,
-   "visual": 2
+   "visual": 2,
+   "vr": 1
   },
   "T28": {
+   "ux": 3,
    "visual": 3,
-   "code": 1,
-   "people": 1
+   "code": 1
   },
   "T29": {
    "space": 3,
-   "visual": 2
+   "visual": 2,
+   "urban": 1
   },
   "T30": {
-   "space": 2,
+   "space": 3,
    "visual": 2,
-   "fashion": 1
+   "fashion": 1,
+   "biz": 1
   },
   "T31": {
-   "video": 3,
-   "visual": 2
+   "vr": 3,
+   "visual": 3,
+   "video": 2
   },
   "T32": {
-   "fashion": 3,
-   "biz": 1
+   "beauty": 3,
+   "fashion": 2,
+   "biz": 2
   },
   "T33": {
    "lang": 3,
-   "story": 2
+   "story": 2,
+   "people": 1
   },
   "T34": {
    "lang": 3,
-   "people": 1
+   "global": 2,
+   "people": 2
   },
   "T35": {
    "people": 3,
-   "lang": 2
+   "lang": 3,
+   "story": 1
   },
   "T36": {
    "story": 3,
-   "space": 1
+   "space": 2,
+   "archive": 2
   },
   "T37": {
    "story": 3,
-   "video": 1
+   "video": 2,
+   "vr": 1
   },
   "T38": {
+   "archive": 3,
    "story": 2,
-   "people": 2,
-   "data": 1
+   "people": 2
   },
   "T39": {
-   "story": 2,
+   "archive": 3,
    "data": 2,
-   "people": 1
+   "story": 2
   },
   "T40": {
    "visual": 3,
-   "story": 1
+   "story": 2,
+   "space": 2,
+   "archive": 1
   },
   "T41": {
-   "visual": 3
+   "visual": 3,
+   "story": 2,
+   "space": 2,
+   "archive": 1
   },
   "T42": {
-   "stage": 3
+   "stage": 3,
+   "space": 2,
+   "story": 2,
+   "fashion": 1,
+   "beauty": 1
   },
   "T43": {
-   "stage": 3
+   "stage": 3,
+   "space": 2,
+   "story": 2,
+   "fashion": 1,
+   "beauty": 1
   },
   "T44": {
-   "stage": 3
+   "stage": 3,
+   "space": 2,
+   "story": 2,
+   "fashion": 1,
+   "beauty": 1
   },
   "T45": {
    "story": 3,
-   "video": 2
+   "video": 2,
+   "startup": 2
   },
   "T46": {
+   "ai": 3,
    "code": 3,
    "data": 2
   },
   "T47": {
    "security": 3,
-   "code": 2
+   "code": 2,
+   "policy": 1
   },
   "T48": {
    "machine": 3,
+   "ai": 2,
+   "chip": 1,
    "code": 1
   },
   "T49": {
+   "startup": 3,
    "biz": 3,
    "money": 1
   }

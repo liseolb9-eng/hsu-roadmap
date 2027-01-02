@@ -18,10 +18,12 @@ test("제안하는 일은 모두 학교 트랙의 진로와 이어지고, 고르
 });
 
 test("관심사를 1개에서 4개까지 어떻게 골라도 어울리는 일이 나오고, 고른 관심사가 골고루 담긴다", () => {
+  const n = ids.length;
+  const comb = (k: number) => { let r = 1; for (let i = 1; i <= k; i++) r = (r * (n - i + 1)) / i; return Math.round(r); };
   const sets: string[][] = [];
   const add = (from: number, now: string[]) => { if (now.length) sets.push(now); if (now.length < 4) for (let i = from; i < ids.length; i++) add(i + 1, [...now, ids[i]]); };
   add(0, []);
-  assert.equal(sets.length, 15 + 105 + 455 + 1365);
+  assert.equal(sets.length, comb(1) + comb(2) + comb(3) + comb(4));
   for (const likes of sets) {
     const six = guessJobs(jobs, tags, likes).slice(0, 6);
     assert.ok(six.length >= 3, `${likes}: ${six.length}개`);

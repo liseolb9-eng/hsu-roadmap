@@ -4,7 +4,7 @@ import { readFileSync } from "node:fs";
 import { Index, check, summarize, step } from "../shared/plan.ts";
 import { draft, whatIf } from "../shared/draft.ts";
 import { parsePaste } from "../shared/paste.ts";
-import { comboSynergy, recommend, relevantInterests, suggestCareersFromHistory } from "../shared/recommend.ts";
+import { comboSynergy, recommend, recommendSecondTrack, relevantInterests, suggestCareersFromHistory, unitInterests } from "../shared/recommend.ts";
 import { SEMS, type Item, type Roadmap } from "../shared/types.ts";
 import { verify } from "../shared/verify.ts";
 
@@ -224,4 +224,27 @@ test("종정시 실제 성적표(역순·헤더 공백·카탈로그 외 과목�
   assert.equal(res.rows.find((r) => r.code === "REQ0018")?.zone, "gen");
   assert.equal(res.rows.find((r) => r.code === "GEN0793")?.zone, "free");
   assert.equal(res.rows.find((r) => r.code === "Y030001")?.sem, "1-1");
+});
+
+test("입학 모집단위 기준 관심사 분리와 제2트랙 보완 추천이 동작한다", () => {
+  const it = unitInterests(tags, [BIG, WEB]);
+  assert.ok(it.primary.some((i) => i.id === "code" || i.id === "data"));
+  assert.ok(it.rest.length > 0);
+  const t2s = recommendSecondTrack(ix, tags, WEB, ["code", "visual"], "", []);
+  assert.ok(t2s.length > 0);
+  assert.ok(t2s.slice(0, 3).some((m) => m.reasons.some((r) => r.includes("보완"))));
+
+  // 발레전공은 공연·무대·문화예술 관심사 중심으로 연결되고, 한국어교육트랙으로 잘못 추천되지 않는다
+  const ballet = id("발레전공");
+  const balletLikes = unitInterests(tags, [ballet]);
+  assert.ok(balletLikes.primary.some((i) => i.id === "stage"));
+  assert.ok(!balletLikes.primary.some((i) => i.id === "people"));
+  const balletT2 = recommendSecondTrack(ix, tags, ballet, ["stage"], "", []);
+  assert.ok(!balletT2.slice(0, 4).some((m) => m.track.name === "한국어교육트랙"));
+
+  // 뷰티·융합보안은 직접 일치 관심사가 없는 무관 트랙보다 실제 연관 트랙이 상위에 온다
+  const beautyT2 = recommendSecondTrack(ix, tags, id("뷰티디자인매니지먼트학과"), ["beauty"], "", []);
+  assert.equal(beautyT2[0]?.track.name, "패션마케팅트랙");
+  const secT2 = recommendSecondTrack(ix, tags, id("융합보안학과"), ["security"], "", []);
+  assert.ok(["웹공학트랙", "모바일소프트웨어트랙", "법&정책트랙"].includes(secT2[0]?.track.name ?? ""));
 });
