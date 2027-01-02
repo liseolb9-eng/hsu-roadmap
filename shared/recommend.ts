@@ -114,10 +114,11 @@ export function recommendSecondTrack(
   career: string,
   doneCodes: string[],
   grades: Graded[] = [],
+  k?: Parameters<typeof recommend>[6],
 ): Match[] {
   const t1 = ix.tracks.get(t1Id);
-  if (!t1) return recommend(ix, tags, picks, career, doneCodes, [], undefined, grades);
-  const baseMap = new Map(recommend(ix, tags, picks, career, doneCodes, [], undefined, grades).map((m) => [m.track.id, m]));
+  if (!t1) return recommend(ix, tags, picks, career, doneCodes, [], k, grades);
+  const baseMap = new Map(recommend(ix, tags, picks, career, doneCodes, [], k, grades).map((m) => [m.track.id, m]));
   const label = new Map(tags.interests.map((i) => [i.id, i.label]));
   const t1Tags = tags.tracks[t1Id] ?? {};
   const uncovered = picks.filter((p) => (t1Tags[p] ?? 0) < 2);
@@ -316,13 +317,16 @@ export function suggestCareersFromHistory(ix: Index, tags: Tags, doneCodes: stri
  * 관심사 점수는 팀이 정한 값이라 틀릴 수 있으므로, 점수를 1점씩, 근거별 비중을 30%까지 무작위로 바꿔
  * 100번 다시 계산하고 그래도 화면에 보여 주는 6위 안에 남는 횟수를 센다. 난수 씨앗이 고정되어 늘 같은 값이 나온다.
  */
-export function stability(ix: Index, tags: Tags, picks: string[], career: string, doneCodes: string[], codes: string[], grades: Graded[] = []): Map<string, number> {
+export function stability(ix: Index, tags: Tags, picks: string[], career: string, doneCodes: string[], codes: string[], grades: Graded[] = [], shown: { /** 제2트랙 추천이면 제1트랙 */ first?: string; /** 화면에 보일 수 있는 트랙 */ ok?: (id: string) => boolean; top?: number } = {}): Map<string, number> {
   let a = 2027;
   const rnd = () => ((a = (Math.imul(a, 1103515245) + 12345) & 0x7fffffff) / 0x7fffffff);
   const hits = new Map<string, number>(), w = () => 0.7 + rnd() * 0.6;
   for (let n = 0; n < TRIALS; n++) {
     const tracks = Object.fromEntries(Object.entries(tags.tracks).map(([id, t]) => [id, Object.fromEntries(Object.entries(t).map(([i, v]) => [i, Math.max(0.5, v + Math.floor(rnd() * 3) - 1)]))]));
-    for (const m of recommend(ix, { ...tags, tracks }, picks, career, doneCodes, codes, { pick: w(), type: w(), job: w(), done: w(), ...(grades.length ? { grade: w(), prior: w() } : {}) }, grades).slice(0, TOP)) hits.set(m.track.id, (hits.get(m.track.id) ?? 0) + 1);
+    const k = { pick: w(), type: w(), job: w(), done: w(), ...(grades.length ? { grade: w(), prior: w() } : {}) }, jitter = { ...tags, tracks };
+    // 화면과 같은 방법으로 순위를 매기고, 화면에 보일 수 있는 트랙만 센다
+    const list = shown.first ? recommendSecondTrack(ix, jitter, shown.first, picks, career, doneCodes, grades, k) : recommend(ix, jitter, picks, career, doneCodes, codes, k, grades);
+    for (const m of list.filter((x) => !shown.ok || shown.ok(x.track.id)).slice(0, shown.top ?? TOP)) hits.set(m.track.id, (hits.get(m.track.id) ?? 0) + 1);
   }
   return hits;
 }

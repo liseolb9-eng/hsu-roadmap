@@ -8,7 +8,6 @@ import { safeDraft } from "../shared/safe.ts";
 import { Verify } from "./Guard.tsx";
 import { SpreadOver } from "./NextTerm.tsx";
 import { Paste } from "./Paste.tsx";
-import { PickActivities } from "./Activities.tsx";
 import { Notices, UnitSelect } from "./Weave.tsx";
 import { ABOUT, ROWS, rowOf } from "../shared/more.ts";
 import { trackNotices } from "../shared/trackrules.ts";
@@ -22,7 +21,7 @@ let dragging: DragData | null = null;
 const dragKind = () => (dragging ? ("id" in dragging ? dragging.kind : dragging.add.kind) : null);
 export const startDrag = (e: DragEvent, d: DragData) => { dragging = d; e.dataTransfer.effectAllowed = "move"; e.dataTransfer.setData("text/plain", "roadmap"); };
 
-type Dlg = "fill" | "paste" | "verify" | "redraft" | "edit" | "delete";
+type Dlg = "paste" | "verify" | "redraft" | "edit" | "delete";
 
 export function Board() {
   const st = useStore();
@@ -68,7 +67,7 @@ export function Board() {
         <MapHead map={map} maps={st.maps} onDlg={setDlg} onAdd={() => open(mob, "course")} />
         <CreditBar s={s} names={{ t1: trackName(map.track1), t2: trackName(map.track2) }} />
         {map.track1 && !map.items.some((i) => i.kind === "course" && !i.done) && s.total.done < s.total.need && <section className="ask-box"><b>남은 학기에 담은 과목이 없어요. 졸업까지 들을 과목을 채워 드릴까요?</b><div className="row"><button className="btn main" onClick={() => setDlg("redraft")}>네, 채워 주세요</button></div></section>}
-        <Checks list={checks} onWhy={() => setDlg("verify")} onFill={() => setDlg("fill")} onSpread={setSpread} now={st.now} onShow={show} onDone={(ids) => setItems(map.items.map((i) => (ids.includes(i.id) ? { ...i, done: true } : i)), `${ids.length}과목을 이수로 표시했어요.`)} onAdd={(c) => setAdd({ sem: st.now, kind: "course", codes: c.codes, note: c.text })} />
+        <Checks list={checks} onWhy={() => setDlg("verify")} onFill={() => open(st.now, "extra")} onSpread={setSpread} now={st.now} onShow={show} onDone={(ids) => setItems(map.items.map((i) => (ids.includes(i.id) ? { ...i, done: true } : i)), `${ids.length}과목을 이수로 표시했어요.`)} onAdd={(c) => setAdd({ sem: st.now, kind: "course", codes: c.codes, note: c.text })} />
 
         <div className="sem-tabs" role="tablist" aria-label="학기">{SEMS.map((x) => <button key={x} role="tab" aria-selected={mob === x} className={drag?.kind === "course" && !ix.isOpen(drag.code, x) ? "closed" : ""} onClick={() => setMob(x)} onDragOver={(e) => { if (dragging) e.preventDefault(); }} onDrop={(e) => { e.preventDefault(); drop(x); }}>{x}{x === st.now && <i aria-label="지금 학기" />}</button>)}</div>
         <div className="grid-wrap">
@@ -99,7 +98,6 @@ export function Board() {
       {add && <Drawer key={(add.replace?.id ?? "") + add.kind + (add.codes?.join() ?? "")} target={add} map={map} s={s} onSem={(sem) => setAdd({ ...add, sem })} onClose={() => setAdd(null)} />}
       {item && <Detail i={item} s={s} map={map} onClose={() => setSel(null)} />}
       {dlg === "paste" && <Paste map={map} onClose={() => setDlg(null)} />}
-      {dlg === "fill" && <PickActivities map={map} now={st.now} onClose={() => setDlg(null)} />}
       {spread && <SpreadOver map={map} now={st.now} sem={spread} onClose={() => setSpread(null)} />}
       {dlg === "verify" && <Verify map={map} onClose={() => setDlg(null)} />}
       {dlg === "redraft" && <Redraft map={map} now={st.now} onClose={() => setDlg(null)} />}
@@ -125,7 +123,6 @@ function MapHead({ map, maps, onDlg, onAdd }: { map: SavedMap; maps: SavedMap[];
       <div className="row tools">
         <button className="btn quiet icon-text" onClick={undo} disabled={!canUndo()}><Undo />되돌리기</button>
         <button className="btn" onClick={() => onDlg("paste")}>성적표 올리기</button>
-        <button className="btn" onClick={() => onDlg("fill")}>비교과 고르기</button>
         <Menu label="더 보기">
           <button onClick={copy}>사본 만들기</button>
           {!map.rep && <button onClick={() => void setRep(map.id).catch((e) => toast(e.message))}>대표 로드맵으로 정하기</button>}
@@ -149,7 +146,7 @@ function Checks({ list, now, onWhy, onFill, onSpread, onShow, onAdd, onDone }: {
         <li key={c.id} className={c.level}><span className="lv">{c.level === "error" ? "고치기" : c.level === "warn" ? "확인" : "참고"}</span>
           <span className="tx">{c.text}</span>
           {c.items && <button className="link" onClick={() => onShow(c)}>위치 보기</button>}
-          {c.id === "points" && <button className="link" onClick={onFill}>비교과 고르기</button>}
+          {c.id === "points" && <button className="link" onClick={onFill}>비교과 담기</button>}
           {c.id.startsWith("over") && c.sem! >= now && <button className="link" onClick={() => onSpread(c.sem!)}>다른 학기로 옮기기</button>}
           {c.codes && <button className="link" onClick={() => onAdd(c)}>과목 고르기</button>}
           {!!c.done?.length && <button className="link" onClick={() => onDone(c.done!)}>모두 이수로 표시</button>}

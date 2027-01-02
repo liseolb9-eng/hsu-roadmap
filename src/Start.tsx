@@ -67,8 +67,10 @@ const freshAnswers = (recCodes: string[], defaultNow: string): Answers => ({
   skipGeneralReq: false, skipMajorBasic: false,
   t1: "", t2: "", p1: "", p2: "", later: false, focus: "balance", areas: [],
 });
-/** 뒤로 갈 때 목표 단계 이후에 입력한 답을 파기해 이전 선택이 뒤섞이지 않게 한다 */
-function clearAfter(cur: Answers, steps: Step[], target: Step, recCodes: string[]): Answers {
+/** 한 번에 보여 주는 추천 트랙 수 */
+const SHOWN = 4;
+/** 뒤로 갈 때 목표 단계 이후에 고른 답을 비워 이전 선택이 뒤섞이지 않게 한다. 들은 수업과 활동은 성적표까지 올려 넣은 사실이라 지우지 않는다 */
+function clearAfter(cur: Answers, steps: Step[], target: Step): Answers {
   const cut = steps.indexOf(target);
   if (cut < 0) return cur;
   const after = new Set(steps.slice(cut + 1));
@@ -76,7 +78,6 @@ function clearAfter(cur: Answers, steps: Step[], target: Step, recCodes: string[
   if (after.has("unit")) next.unit = undefined;
   if (after.has("mode")) next.mode = undefined;
   if (after.has("mytracks")) { next.t1 = ""; next.t2 = ""; next.p1 = ""; next.p2 = ""; next.later = false; }
-  if (after.has("taken")) { next.takenCodes = recCodes; next.takenMeta = undefined; next.doneActs = []; next.skipGeneralReq = false; next.skipMajorBasic = false; }
   if (after.has("likes")) { next.likes = []; next.career = ""; }
   if (after.has("t1")) { next.t1 = ""; next.p1 = ""; next.later = false; }
   if (after.has("p1")) next.p1 = "";
@@ -118,7 +119,7 @@ export function Start() {
       const currIdx = steps.indexOf(step);
       // 브라우저 뒤로가기(스와이프 등)로 이전 단계로 돌아갔을 때도 이후 단계의 답을 자동 파기한다
       if (!fromDoneChip.current && prevIdx > currIdx && currIdx >= 0 && shown.current !== "career") {
-        setA((cur) => clearAfter(cur, steps, step, recCodes));
+        setA((cur) => clearAfter(cur, steps, step));
       }
       fromDoneChip.current = false;
       shown.current = step;
@@ -133,7 +134,7 @@ export function Start() {
   const goBack = () => {
     const prev = steps[at - 1];
     if (!prev) return;
-    setA((cur) => clearAfter(cur, steps, prev, recCodes));
+    setA((cur) => clearAfter(cur, steps, prev));
     open(prev);
   };
   const resetAll = () => {
@@ -153,7 +154,7 @@ export function Start() {
   const careerQuery = a.career.trim();
   const list = useMemo(() => recommend(ix, tags, a.likes, careerQuery, done, [], undefined, grades), [a.likes, careerQuery, s.record, a.now, a.takenCodes, a.takenMeta]);
   const list2 = useMemo(() => recommendSecondTrack(ix, tags, a.t1, a.likes, careerQuery, done, grades), [a.t1, a.likes, careerQuery, s.record, a.now, a.takenCodes, a.takenMeta]);
-  const firm = useMemo(() => (step === "t1" || step === "t2" ? stability(ix, tags, a.likes, careerQuery, done, [], grades) : new Map<string, number>()), [a.likes, careerQuery, s.record, a.now, a.takenCodes, a.takenMeta, step]);
+  const firm = useMemo(() => (step === "t1" || step === "t2" ? stability(ix, tags, a.likes, careerQuery, done, [], grades, step === "t2" ? { first: a.t1, top: SHOWN } : { ok: (id) => canFirst(a.unit, id), top: SHOWN }) : new Map<string, number>()), [a.likes, careerQuery, s.record, a.now, a.takenCodes, a.takenMeta, step, a.t1, a.unit]);
 
   const ask = (title: ReactNode, lead: ReactNode, body: ReactNode, foot?: ReactNode) => (
     <section className="ask" key={step}>
@@ -452,7 +453,7 @@ function Options({ value, not, unit, firstTrackId, list, firm, onPick }: { value
   const [mode, setMode] = useState<"all" | "deep" | "fuse">("all");
   const modeOk = (t: { college: string }) => !firstTrack || mode === "all" || (mode === "deep" ? t.college === firstTrack.college : t.college !== firstTrack.college);
   const pool = list.filter((m) => m.track.id !== not && canFirst(unit, m.track.id) && modeOk(m.track));
-  const top = pool.slice(0, 4);
+  const top = pool.slice(0, SHOWN);
   const topIds = new Set(top.map((m) => m.track.id));
   const all = ix.catalog.tracks.filter((t) => t.id !== not && canFirst(unit, t.id) && modeOk(t));
   const allowedColleges = Object.entries(ix.catalog.colleges).filter(([k]) => all.some((t) => t.college === k));
@@ -485,7 +486,8 @@ function Options({ value, not, unit, firstTrackId, list, firm, onPick }: { value
             {m.reasons.map((r) => <span key={r}>{r}</span>)}
             {isBest && jobsPreview.length > 0 && <span className="syn-note">대표 진로: {jobsPreview.join(" · ")}</span>}
             {syn && <span className="syn-note">{syn.note}</span>}
-            <em>추천 기준을 바꿔 본 {TRIALS}번 중 {firm.get(m.track.id) ?? 0}번 남았어요</em>
+            {/* 심화·융합으로 거르면 비교한 목록과 달라지므로 전체 추천에서만 보여 준다 */}
+            {mode === "all" && <em>추천 기준을 바꿔 본 {TRIALS}번 중 {firm.get(m.track.id) ?? 0}번 남았어요</em>}
           </button>
         );
       })}</div>}

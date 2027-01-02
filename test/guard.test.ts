@@ -6,7 +6,7 @@ import { draft } from "../shared/draft.ts";
 import { optimize, type Goal } from "../shared/optimize.ts";
 import { guard, verify } from "../shared/verify.ts";
 import { safeDraft } from "../shared/safe.ts";
-import { recommend, stability } from "../shared/recommend.ts";
+import { recommend, recommendSecondTrack, stability } from "../shared/recommend.ts";
 import { SEMS, type Item } from "../shared/types.ts";
 
 const ix = new Index(JSON.parse(readFileSync(new URL("../data/catalog.json", import.meta.url), "utf8")));
@@ -139,4 +139,16 @@ test("화면에 보여 주는 초안(다듬기까지)은 검증을 통과하고,
     assert.ok(next.ok, `${a.name}+${b.name} 3-1 ${next.blocked}`);
     for (const i of keep.filter((x) => x.done)) assert.deepEqual(next.items.find((x) => x.id === i.id), i);
   }
+});
+
+test("흔들림 횟수는 화면에 나오는 추천과 같은 방법으로 센다", () => {
+  let cards = 0, zero = 0;
+  for (const first of ix.catalog.tracks.slice(0, 20)) for (const like of ["code", "data", "biz"]) {
+    const list = recommendSecondTrack(ix, tags, first.id, [like], "", []).slice(0, 4), s = stability(ix, tags, [like], "", [], [], [], { first: first.id, top: 4 });
+    assert.ok(!s.has(first.id));
+    for (const m of list) { cards++; if (!s.get(m.track.id)) zero++; }
+  }
+  assert.ok(cards > 100); assert.equal(zero, 0);
+  const only = new Set(ix.catalog.tracks.slice(0, 10).map((t) => t.id)), s = stability(ix, tags, ["code"], "", [], [], [], { ok: (id) => only.has(id), top: 4 });
+  assert.ok([...s.keys()].every((id) => only.has(id)));
 });

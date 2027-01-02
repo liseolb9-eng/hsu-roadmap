@@ -33,8 +33,8 @@ export function cleanItems(v: unknown, done: boolean | null): Item[] {
 }
 export function cleanGoals(v: unknown) {
   const o = (v && typeof v === "object" ? v : {}) as Record<string, unknown>;
-  // 학기별 목표와 함께 트랙을 고른 이유(why), 상담 질문(ask), 복학생 옵션(skipGeneralReq, skipMajorBasic), 입학한 모집단위(unit), 취업용 포트폴리오의 한 줄 소개(intro)·역량(skills)·대표 경험(cases)을 둔다
-  return Object.fromEntries([...SEMS, "why", "ask", "skipGeneralReq", "skipMajorBasic", "unit", "intro", "skills", "cases"].filter((s) => o[s]).map((s) => [s, text(o[s], s.length === 3 && s[1] === "-" ? 200 : 500)]));
+  // 학기별 목표와 함께 트랙을 고른 이유(why), 상담 질문(ask), 복학생 옵션(skipGeneralReq, skipMajorBasic), 입학한 모집단위(unit), 취업용 포트폴리오의 대표 경험(cases)을 둔다
+  return Object.fromEntries([...SEMS, "why", "ask", "skipGeneralReq", "skipMajorBasic", "unit", "cases"].filter((s) => o[s]).map((s) => [s, text(o[s], s.length === 3 && s[1] === "-" ? 200 : 500)]));
 }
 export function cleanNote(v: unknown): Note {
   const o = (v && typeof v === "object" ? v : {}) as Record<string, unknown>;
