@@ -261,7 +261,7 @@ export function createApp({ db, adminKey, dist, secure = false }: { db: Db; admi
       return { replied: t };
     }],
     ["GET", /^\/api\/explore$/, (_req, _res, _p, q) => {
-      const t = track(q.get("track")), badge = BADGES.includes(q.get("badge") ?? "") ? q.get("badge")! : "", word = text(q.get("q"), 40).trim(), page = Math.max(0, Math.min(200, Number(q.get("page")) || 0));
+      const t = track(q.get("track")), badge = BADGES.includes(q.get("badge") ?? "") ? q.get("badge")! : "", word = text(q.get("q"), 40).trim(), page = Math.max(0, Math.min(200, Math.trunc(Number(q.get("page"))) || 0));
       // 검색어는 제목·진로뿐 아니라 트랙 이름에서도 찾는다
       const like = `%${word.replace(/[\\%_]/g, "\\$&")}%`;
       const named = word ? catalog.tracks.filter((x) => x.name.includes(word)).map((x) => x.id) : [];
@@ -366,7 +366,9 @@ export function createApp({ db, adminKey, dist, secure = false }: { db: Db; admi
     res.setHeader("X-Content-Type-Options", "nosniff");
     res.setHeader("Referrer-Policy", "same-origin");
     res.setHeader("Content-Security-Policy", "default-src 'self'; script-src 'self'; style-src 'self' 'unsafe-inline'; img-src 'self' data:; frame-ancestors 'self'; base-uri 'none'; form-action 'self'");
-    const url = new URL(req.url ?? "/", "http://x");
+    let url: URL;
+    // '//'처럼 주소로 읽을 수 없는 요청이 서버를 멈추지 않게 한다
+    try { url = new URL("http://x" + (req.url ?? "/")); } catch { res.writeHead(400).end(); return; }
     try {
       if (url.pathname.startsWith("/api/")) {
         if (req.method !== "GET" && req.headers["sec-fetch-site"] === "cross-site") throw new HttpError(403, "다른 사이트에서 보낸 요청은 받지 않아요.");

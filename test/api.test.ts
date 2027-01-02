@@ -184,3 +184,12 @@ test("학번·비밀번호 가입·로그인·게스트 계정 전환·다중 �
   const pub = await client()("GET", `/explore/${m2.id}`);
   assert.doesNotMatch(JSON.stringify(pub.data), /2612345|mypassword|pw_hash|student_id/);
 });
+
+test("주소로 읽을 수 없는 요청이 와도 서버가 멈추지 않는다", async () => {
+  const { connect } = await import("node:net");
+  const port = (server.address() as AddressInfo).port;
+  const raw = (path: string) => new Promise<string>((ok, no) => { const c = connect(port, "127.0.0.1", () => c.write(`GET ${path} HTTP/1.1\r\nHost: x\r\nConnection: close\r\n\r\n`)); let t = ""; c.on("data", (d) => { t += d; }); c.on("close", () => ok(t)); c.on("error", no); });
+  for (const p of ["//", "///", "/\\\\", "//:80", "//evil", ":80", "*"]) assert.match(await raw(p), /^HTTP\/1\.1 \d{3}/, p);
+  assert.equal((await client()("GET", "/health")).status, 200);
+  assert.equal((await client()("GET", "/explore?page=0.01")).status, 200);
+});

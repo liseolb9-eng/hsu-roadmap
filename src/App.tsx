@@ -125,10 +125,10 @@ function AuthModal({ initialMode, onClose }: { initialMode: "login" | "register"
       </div>
       <p className="muted small">
         {mode === "login"
-          ? "학교 포털처럼 학번과 비밀번호로 로그인해 내 로드맵을 불러오고 여러 로드맵을 비교·관리하세요."
+          ? "이 앱에서 정한 비밀번호로 로그인해요. 학교 포털 비밀번호가 아니에요."
           : linkingGuest
-            ? "지금까지 만든 로드맵을 그대로 유지하면서 학번·비밀번호로 로그인할 수 있게 연결해요."
-            : "학번(숫자 6~10자리)과 사용할 비밀번호(4자 이상)만 입력하면 바로 시작할 수 있어요."}
+            ? "지금까지 만든 로드맵을 학번에 연결해요. 이 앱에서만 쓸 비밀번호를 정하고, 학교 포털 비밀번호는 넣지 마세요."
+            : "학번과 이 앱에서만 쓸 비밀번호(4자 이상)를 정해 주세요. 학교 포털 비밀번호는 넣지 마세요."}
       </p>
       <form className="auth-form" onSubmit={(e) => void submit(e)}>
         <label className="field">학번

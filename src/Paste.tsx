@@ -1,33 +1,30 @@
 import { useState } from "react";
-import { parsePaste, type PasteRow } from "../shared/paste.ts";
+import { mergePaste, parsePaste, type PasteRow } from "../shared/paste.ts";
 import { rules } from "../shared/plan.ts";
-import { SEMS, type Item } from "../shared/types.ts";
+import { SEMS } from "../shared/types.ts";
 import { draft } from "../shared/draft.ts";
-import { ix, newId, setItems, setNow, track, useStore, type SavedMap } from "./store.ts";
+import { ix, newId, patchMap, setItems, setNow, track, useStore, type SavedMap } from "./store.ts";
 import { GradePdf } from "./GradePdf.tsx";
 import { Modal, SemSelect } from "./ui.tsx";
 
 export function Paste({ map, onClose }: { map: SavedMap; onClose: () => void }) {
   const [text, setText] = useState(""), [start, setStart] = useState("1-1");
   const [rows, setRows] = useState<(PasteRow & { on: boolean })[] | null>(null), [missed, setMissed] = useState<string[]>([]);
-  const { now } = useStore(), [redo, setRedo] = useState(true);
-  const read = (src = text) => { const r = parsePaste(ix, src, [map.track1, map.track2], start); setRows(r.rows.map((x) => ({ ...x, on: true }))); setMissed(r.missed); };
+  const { now } = useStore(), [redo, setRedo] = useState(true), [old, setOld] = useState(false), [skipOld, setSkipOld] = useState(false);
+  const read = (src = text) => { const r = parsePaste(ix, src, [map.track1, map.track2], start); setRows(r.rows.map((x) => ({ ...x, on: true }))); setMissed(r.missed); setOld(r.oldGeneral && map.goals?.skipGeneralReq !== "1"); setSkipOld(false); };
   const edit = (k: number, p: Partial<PasteRow & { on: boolean }>) => setRows(rows!.map((r, i) => (i === k ? { ...r, ...p } : r)));
   const save = () => {
     const picked = rows!.filter((r) => r.on);
-    let items = [...map.items];
-    for (const r of picked) {
-      const same = items.find((i) => (r.code ? i.code === r.code : !i.code && !i.open && i.title === r.title) && (!i.done || i.sem === r.sem));
-      const next: Item = { ...(same ?? { id: newId(), kind: "course", title: r.title, credits: r.credits, ...(r.code ? { code: r.code } : {}), ...(r.zone ? { zone: r.zone } : {}), ...(r.major ? { major: r.major } : {}), ...(r.area ? { area: r.area } : {}) }), sem: r.sem, done: true, grade: r.grade } as Item;
-      items = same ? items.map((i) => (i.id === same.id ? next : i)) : [...items, next];
-    }
+    let items = mergePaste(map.items, picked, newId);
+    const skipGeneral = map.goals?.skipGeneralReq === "1" || (old && skipOld);
     if (redo && map.track1) {
       // 성적이 들어온 마지막 학기 다음부터 다시 짠다
       const last = Math.max(...picked.map((r) => SEMS.indexOf(r.sem)));
       const from = SEMS[Math.min(7, Math.max(SEMS.indexOf(now), last + 1))];
-      items = draft(ix, { track1: map.track1, track2: map.track2, career: map.career, now: from, keep: items, skipGeneralReq: map.goals?.skipGeneralReq === "1", skipMajorBasic: map.goals?.skipMajorBasic === "1" });
+      items = draft(ix, { track1: map.track1, track2: map.track2, career: map.career, now: from, keep: items, skipGeneralReq: skipGeneral, skipMajorBasic: map.goals?.skipMajorBasic === "1" });
       if (from !== now) setNow(from);
     }
+    if (redo && map.track1 && old && skipOld) patchMap({ goals: { ...map.goals, skipGeneralReq: "1" } }, map.id);
     setItems(items, `${picked.length}과목을 이수내역에 넣었어요.`);
     track("성적 붙여넣기");
     onClose();
@@ -50,6 +47,7 @@ export function Paste({ map, onClose }: { map: SavedMap; onClose: () => void }) 
           <td><select aria-label={`${r.title} 성적`} value={r.grade ?? ""} onChange={(e) => edit(k, { grade: e.target.value || undefined })}><option value="">미입력</option>{[...Object.keys(rules.grades), "P"].map((g) => <option key={g}>{g}</option>)}</select></td></tr>)}</tbody></table></div>}
         {missed.length > 0 && <details><summary>학교 목록에서 찾지 못한 줄 {missed.length}개</summary><ul className="missed">{missed.map((m, k) => <li key={k}>{m}</li>)}</ul><p className="muted small">‘항목 담기’의 ‘목록에 없는 과목 직접 넣기’로 추가할 수 있어요.</p></details>}
         {map.track1 && rows.length > 0 && <label className="pick"><input type="checkbox" checked={redo} onChange={(e) => setRedo(e.target.checked)} />들은 과목에 맞춰 남은 학기 초안도 다시 만들기</label>}
+        {map.track1 && old && redo && <div className="note"><p>예전 교양필수를 들은 기록이 있어요. 입학한 해의 교양필수를 다 들었다면 체크하세요. 새 교양필수(한성 이마기난스 등)를 또 담지 않아요.</p><label className="pick"><input type="checkbox" checked={skipOld} onChange={(e) => setSkipOld(e.target.checked)} />교양필수는 예전 교육과정으로 끝냈어요</label></div>}
         <div className="row"><button className="btn main" disabled={!rows.some((r) => r.on)} onClick={save}>이수내역에 넣기</button><button className="btn" onClick={() => setRows(null)}>다시 올리기</button></div>
       </>}
     </Modal>

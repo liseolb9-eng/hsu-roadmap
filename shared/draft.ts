@@ -21,12 +21,13 @@ export function pickCourses(ix: Index, t: Track, need: Record<string, number>, c
   for (const o of t.courses) if (taken.has(o.code)) { has.add(o.code); sum += cr(o); got[o.type] += cr(o); }
   // 과목표에서 사라진 옛 전공 과목도 이미 들은 학점으로 센다
   for (const i of old) { sum += i.credits; got[i.major ?? "전선"] += i.credits; }
-  const add = (o: Offer) => {
-    if (has.has(o.code) || sum + cr(o) > total) return;
+  // 겹치는 과목을 이미 들어 합계가 찼어도, 모자란 필수(must)는 담는다. 겹치는 과목은 다른 트랙으로 셀 수 있다
+  const add = (o: Offer, must = false) => {
+    if (has.has(o.code) || (!must && sum + cr(o) > total)) return;
     if (skipBasic && o.type === "전기") return;
     // 필수 학점 몫을 남겨 둔다
     const reserve = (["전기", "전필"] as CourseType[]).reduce((a, ty) => a + (skipBasic && ty === "전기" ? 0 : Math.max(0, need[ty] - got[ty] - (o.type === ty ? cr(o) : 0))), 0);
-    if (sum + cr(o) + reserve > total) return;
+    if (!must && sum + cr(o) + reserve > total) return;
     picked.push(o); has.add(o.code); sum += cr(o); got[o.type] += cr(o);
   };
   // 교직 이수자용·장기현장실습(IPP) 참여자용 과목은 해당하는 학생만 듣는 과목이라 초안에서는 맨 뒤로 보낸다
@@ -35,8 +36,8 @@ export function pickCourses(ix: Index, t: Track, need: Record<string, number>, c
   const score = (o: Offer) => (special(o) ? -5 : 0) - (o.type === "전선" && ix.unseen(o.code) ? 6 : 0) + (core.has(o.code) ? 4 : 0) + (plus.has(o.code) ? 2 : 0) + (words.some((w) => ix.course(o.code).name.includes(w)) ? 1 : 0);
   const byScore = (a: Offer, b: Offer) => score(b) - score(a) || a.slots[0].localeCompare(b.slots[0]);
   const of = (ty: CourseType) => t.courses.filter((o) => o.type === ty).sort(byScore);
-  for (const o of of("전기")) if (got.전기 < need.전기) add(o);
-  for (const o of of("전필")) if (got.전필 < need.전필) add(o);
+  for (const o of of("전기")) if (got.전기 < need.전기) add(o, true);
+  for (const o of of("전필")) if (got.전필 < need.전필) add(o, true);
   for (const o of t.courses.filter((o) => core.has(o.code)).sort(byScore)) add(o);
   for (const o of t.courses.filter((o) => plus.has(o.code)).sort(byScore)) add(o);
   for (const o of of("전필")) if (!special(o)) add(o);
@@ -95,19 +96,21 @@ export function draft(ix: Index, d: DraftInput): Item[] {
       if (!codes.some((c) => taken.has(c)) && ix.general.has(code)) queue.push({ code, slots: ix.general.get(code)!.slots });
     }
   }
-  const majors: { code: string; slots: string[] }[] = [];
+  const majors: { code: string; slots: string[]; must: boolean }[] = [];
   const all = new Set(taken);
   const pairs: [string, string | undefined][] = [[d.track1, d.path1], ...(d.track2 ? [[d.track2, d.path2] as [string, string | undefined]] : [])];
   for (const [id, path] of pairs) {
     const t = ix.tracks.get(id);
     if (!t) continue;
-    // 두 트랙에 모두 있는 과목은 한 번만 인정되므로, 앞 트랙이 가져간 과목은 뒤 트랙에서 빼고 고른다
-    const own = { ...t, courses: t.courses.filter((o) => !all.has(o.code) || taken.has(o.code)) };
+    // 두 트랙에 모두 있는 과목은 한 번만 인정되므로, 앞 트랙이 가져갔거나 이미 들은 과목은 뒤 트랙에서 빼고 고른다
+    const own = { ...t, courses: t.courses.filter((o) => !all.has(o.code) || (taken.has(o.code) && (id === d.track1 || !ix.offer(d.track1, o.code)))) };
     const got = pickCourses(ix, own, isDeep(ix, d) ? majorNeed(ix, d) : rules.track, d.career, path, id === d.track1 ? taken : new Set([...taken].filter((c) => !ix.offer(d.track1, c))), !!d.skipMajorBasic, items.filter((i) => i.done && i.grade !== "F" && i.kind === "course" && i.zone === (id === d.track1 ? "t1" : "t2") && !ix.offer(id, i.code)));
-    got.forEach((o) => { all.add(o.code); majors.push({ code: o.code, slots: o.slots }); });
+    got.forEach((o) => { all.add(o.code); majors.push({ code: o.code, slots: o.slots, must: o.type !== "전선" }); });
   }
   const stepOf = (c: string) => step(ix.course(c).name)?.[1] ?? 0;
-  queue.push(...majors.map((m, i) => ({ m, i })).sort((a, b) => a.m.slots[0].localeCompare(b.m.slots[0]) || stepOf(a.m.code) - stepOf(b.m.code) || a.i - b.i).map((x) => x.m));
+  // 중간 학기부터 짤 때는 남은 자리가 적어, 필수 과목의 자리를 전공선택보다 먼저 잡는다
+  const first = (m: { must: boolean }) => (start && m.must ? 0 : 1);
+  queue.push(...majors.map((m, i) => ({ m, i })).sort((a, b) => first(a.m) - first(b.m) || a.m.slots[0].localeCompare(b.m.slots[0]) || stepOf(a.m.code) - stepOf(b.m.code) || a.i - b.i).map((x) => x.m));
   for (const q of queue) if (!place(q.code, q.slots, target)) place(q.code, q.slots, rules.creditsPerSem);
 
   // 교양과 자유선택은 과목을 정하지 않고 자리만 잡아 둔다

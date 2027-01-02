@@ -248,3 +248,25 @@ test("입학 모집단위 기준 관심사 분리와 제2트랙 보완 추천이
   const secT2 = recommendSecondTrack(ix, tags, id("융합보안학과"), ["security"], "", []);
   assert.ok(["웹공학트랙", "모바일소프트웨어트랙", "법&정책트랙"].includes(secT2[0]?.track.name ?? ""));
 });
+
+test("두 트랙에 겹치는 과목을 이미 들었으면 남은 학기 초안에 다시 넣지 않는다", () => {
+  for (const [track1, track2] of [[BIG, WEB], [WEB, BIG], [PUB, LAW]]) {
+    const first = draft(ix, { track1, track2, career: "", now: "1-1" });
+    for (const now of ["2-2", "3-2", "4-1"]) {
+      const keep = first.filter((i) => i.sem < now).map((i) => ({ ...i, done: true, open: undefined, grade: "A0" as const }));
+      const items = draft(ix, { track1, track2, career: "", now, keep });
+      const codes = items.filter((i) => i.code).map((i) => i.code);
+      assert.equal(new Set(codes).size, codes.length, `${track1}+${track2} ${now}`);
+      const s = summarize(ix, map(items, track1, track2));
+      assert.ok(s.total.done + s.total.plan >= 130, `${track1}+${track2} ${now}: ${s.total.done + s.total.plan}학점`);
+      const r = map(items, track1, track2);
+      assert.deepEqual(verify(ix.catalog, r).filter((x) => x.status === "fail").map((x) => x.id), [], `${track1}+${track2} ${now}`);
+      assert.deepEqual(check(ix, r, now, s).filter((c) => c.level === "error"), []);
+    }
+  }
+});
+
+test("양쪽 트랙의 필수인 과목은 필수가 모자란 쪽에 센다", () => {
+  const items = draft(ix, { track1: PUB, track2: LAW, career: "", path1: "디지털 정책기획자", now: "1-1" }), r = map(items, PUB, LAW);
+  assert.deepEqual(check(ix, r, "1-1", summarize(ix, r)).filter((c) => c.level === "error"), []);
+});

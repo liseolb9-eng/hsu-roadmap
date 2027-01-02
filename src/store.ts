@@ -131,9 +131,14 @@ export async function ensureSession(now: string) {
   const { code, me } = await api<{ code: string; me: Me }>("POST", "/session", { now });
   accept(me, { code, notes: [] });
 }
+/** 포트폴리오에 적은 이름·연락처와 만들던 답. 이 기기에만 있으므로 다른 사람이 이어 쓰기 전에 지운다 */
+function forgetPerson() {
+  try { for (const k of ["roadmap.name", "roadmap.mail", "roadmap.link", CUR, PENDING]) localStorage.removeItem(k); sessionStorage.removeItem("roadmap.start"); } catch { /* 무시 */ }
+}
 export async function loginStudent(studentId: string, password: string) {
   if (state.phase === "ready") await flush();
   const { me } = await api<{ me: Me }>("POST", "/auth/login", { studentId, password });
+  if (me.tag !== state.tag) forgetPerson();
   dirty.me = false; dirty.maps.clear(); dirty.notes.clear(); remember();
   const { notes } = await api<{ notes: SavedNote[] }>("GET", "/notes");
   accept(me, { cur: me.roadmaps[0]?.id ?? "", notes, code: null });
@@ -142,13 +147,14 @@ export async function registerStudent(studentId: string, password: string, now =
   if (state.phase === "ready") await flush();
   const { me } = await api<{ me: Me }>("POST", "/auth/register", { studentId, password, now });
   const sameAccount = me.tag === state.tag;
-  if (!sameAccount) { dirty.me = false; dirty.maps.clear(); dirty.notes.clear(); remember(); }
+  if (!sameAccount) { if (state.studentId) forgetPerson(); dirty.me = false; dirty.maps.clear(); dirty.notes.clear(); remember(); }
   const { notes } = await api<{ notes: SavedNote[] }>("GET", "/notes");
   accept(me, { cur: sameAccount ? state.cur || (me.roadmaps[0]?.id ?? "") : me.roadmaps[0]?.id ?? "", notes, code: null });
 }
 export async function resume(code: string) {
   if (state.phase === "ready") await flush();
   const { me } = await api<{ me: Me }>("POST", "/session/resume", { code });
+  if (me.tag !== state.tag) forgetPerson();
   // 저장하지 못한 채 남은 이전 계정의 내용이 새 계정으로 넘어가지 않게 비운다
   dirty.me = false; dirty.maps.clear(); dirty.notes.clear(); remember();
   const { notes } = await api<{ notes: SavedNote[] }>("GET", "/notes");
@@ -162,8 +168,8 @@ export async function loadLetters() {
 export function seeLetter(id: string) { set({ letters: state.letters.map((l) => (l.id === id ? { ...l, seen: true } : l)) }); void api("POST", `/letters/${id}/seen`).catch(() => {}); }
 export async function newCode() { const { code } = await api<{ code: string }>("POST", "/me/code"); set({ code }); }
 export const hideCode = () => set({ code: null });
-export async function signOut() { await flush(); await api("POST", "/session/end"); localStorage.removeItem(CUR); set({ phase: "new", studentId: null, maps: [], record: [], notes: [], letters: [], tag: "", cur: "", code: null }); }
-export async function removeAccount() { await api("DELETE", "/me"); localStorage.removeItem(CUR); localStorage.removeItem(PENDING); set({ phase: "new", studentId: null, maps: [], record: [], notes: [], letters: [], tag: "", cur: "", code: null }); }
+export async function signOut() { await flush(); await api("POST", "/session/end"); forgetPerson(); set({ phase: "new", studentId: null, maps: [], record: [], notes: [], letters: [], tag: "", cur: "", code: null }); }
+export async function removeAccount() { await api("DELETE", "/me"); forgetPerson(); set({ phase: "new", studentId: null, maps: [], record: [], notes: [], letters: [], tag: "", cur: "", code: null }); }
 
 /* ---------- 로드맵 보기와 고치기 ---------- */
 // 이수한 항목은 사실이라 모든 로드맵이 함께 쓴다. 계획 항목만 로드맵마다 따로 저장한다
