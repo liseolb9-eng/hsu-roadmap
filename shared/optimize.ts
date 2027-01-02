@@ -12,8 +12,8 @@ import { SEMS, credited, type Item, type Roadmap } from "./types.ts";
  *    2학점 같은 나머지 과목의 자리와 선후 과목 순서만 가지를 나누어 본다.
  * 모든 가지를 확인하면 proven이 true다. 가지가 너무 많아 중간에 멈추면 bound와의 차이가 최적과의 최대 거리다.
  */
-export type Goal = "balance" | "early" | "keep";
-export interface OptInput { goal: Goal; caps?: Record<string, number>; pins?: string[] }
+export type Goal = "balance" | "keep";
+export interface OptInput { goal: Goal; caps?: Record<string, number>; pins?: string[]; /** 그 학기에는 들을 수 없는 과목 (항목 id → 학기) */ ban?: Record<string, string> }
 export interface Moved { id: string; title: string; from: string; to: string }
 export interface OptResult {
   ok: boolean; reason?: string; items: Item[]; moved: Moved[];
@@ -22,7 +22,7 @@ export interface OptResult {
   /** 조건을 모두 지키는 배치가 없다는 것을 확인했는지. ok가 false이고 이것도 false면 찾다가 멈춘 것이다 */
   impossible: boolean;
 }
-const W = { balance: { load: 4, year: 6, move: 1, senior: 0 }, early: { load: 1, year: 3, move: 1, senior: 40 }, keep: { load: 1, year: 6, move: 30, senior: 0 } };
+const W = { balance: { load: 4, year: 6, move: 1 }, keep: { load: 1, year: 6, move: 30 } };
 const BROKEN = 5000, INF = 1e9;
 
 export function optimize(ix: Index, r: Pick<Roadmap, "items">, now: string, o: OptInput): OptResult {
@@ -41,9 +41,9 @@ export function optimize(ix: Index, r: Pick<Roadmap, "items">, now: string, o: O
   const unit = free.map((i) => {
     const slots = ix.slots(i.code), first = Math.min(...slots.map((s) => Number(s[0])), 9);
     return SEMS.map((s, j) => {
-      if (j < start || !ix.isOpen(i.code, s) || (slots.length && Number(s[0]) < first && s !== i.sem)) return INF;
+      if (j < start || o.ban?.[i.id] === s || !ix.isOpen(i.code, s) || (slots.length && Number(s[0]) < first && s !== i.sem)) return INF;
       const year = slots.length ? Math.min(...slots.map((x) => Math.abs(Number(x[0]) - Number(s[0])))) : 0;
-      return w.year * year + (s === i.sem ? 0 : w.move) + (s[0] === "4" ? w.senior : 0);
+      return w.year * year + (s === i.sem ? 0 : w.move);
     });
   });
   const stuck = free.find((_, k) => unit[k].every((c) => c === INF));

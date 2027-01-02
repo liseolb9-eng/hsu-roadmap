@@ -48,11 +48,12 @@ export function TrackSelect({ value, onChange, label, empty = "트랙 고르기"
   );
 }
 /** 질문을 하나씩 물을 때 위에 두는 진행선 */
-export const Rail = ({ at, total, name, onBack }: { at: number; total: number; name: string; onBack?: () => void }) => (
+export const Rail = ({ at, total, name, onBack, onReset }: { at: number; total: number; name: string; onBack?: () => void; onReset?: () => void }) => (
   <div className="rail">
     <button className="icon" aria-label="이전 질문" disabled={!onBack} onClick={onBack}><Back /></button>
     <div className="rail-line" aria-hidden="true" style={{ "--p": at / (total - 1) } as CSSProperties}><i /><b /></div>
     <span className="rail-name" aria-live="polite">{at + 1}/{total} · {name}</span>
+    {onReset && <button type="button" className="rail-reset" onClick={onReset}>처음부터</button>}
   </div>
 );
 export const Empty = ({ children }: { children: ReactNode }) => <div className="empty">{children}</div>;

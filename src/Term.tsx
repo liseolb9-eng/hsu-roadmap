@@ -4,6 +4,7 @@ import { SEMS, semName } from "../shared/types.ts";
 import { activities, current, ix, moveItems, patchItem, patchMap, setItems, setNow, toast, track, trackName, useStore } from "./store.ts";
 import { Grade } from "./Board.tsx";
 import { CreditBar } from "./CreditBar.tsx";
+import { NextTerm } from "./NextTerm.tsx";
 import { NoteButton } from "./Notes.tsx";
 import { Empty, SemSelect, go } from "./ui.tsx";
 
@@ -34,6 +35,7 @@ export function Term() {
       <div className="page-head"><div><h1>이번 학기</h1><p className="muted">{map.title} 기준</p></div><label className="inline">지금 학기 <SemSelect label="지금 학기" value={now} onChange={setNow} /></label></div>
       <CreditBar s={s} names={{ t1: trackName(map.track1), t2: trackName(map.track2) }} />
       {map.items.length > 0 && <p className="progress">로드맵 {map.items.length}개 중 {did(map.items)}개 완료 ({Math.round((did(map.items) / map.items.length) * 100)}%){here.length > 0 && <span className="muted"> · 이번 학기 {here.length}개 중 {did(here)}개</span>}</p>}
+      <NextTerm key={map.id + now} map={map} now={now} />
       <div className="cols">
         <section>
           <h2>듣는 과목 <small>{c.credits}/{rules.creditsPerSem}학점</small></h2>

@@ -1,4 +1,5 @@
 import { useEffect, useState } from "react";
+import { homeName, homes, parseAdvisors, type Advisor } from "../shared/advisor.ts";
 import type { Item } from "../shared/types.ts";
 import { api, ix, newId, pairName } from "./store.ts";
 import type { CardData } from "./Explore.tsx";
@@ -26,7 +27,7 @@ export function Admin() {
       <Usage events={s.events} />
       <section><h2>만들어 본 조합과 정한 조합</h2><p className="muted small">여러 번 만들어 보지만 대표로 정하지 않는 조합을 위에 놓았어요. 학생이 망설이는 조합에 상담이나 비교과를 더할 때 참고하세요. 지운 로드맵은 빠져요.</p>
         {s.tried.length ? <div className="scroll"><table className="plain"><thead><tr><th>조합</th><th>만들어 본 학생</th><th>대표로 정한 학생</th></tr></thead><tbody>{s.tried.slice(0, 10).map((p) => <tr key={p.a + p.b}><td>{p.a} + {p.b}</td><td>{p.n}명</td><td>{p.rep === null ? `${s.min}명 미만` : `${p.rep}명`}</td></tr>)}</tbody></table></div> : <Empty>아직 5명 이상 모인 조합이 없어요.</Empty>}</section>
-      <Manage /><Upload />
+      <Advisors /><Manage /><Upload />
     </main>
   );
 }
@@ -41,6 +42,24 @@ function Usage({ events }: { events: Stats["events"] }) {
 function Rank({ title, note, rows }: { title: string; note: string; rows: [string, number, string?][] }) {
   const [all, setAll] = useState(false), max = Math.max(1, ...rows.map((r) => r[1]));
   return <section><h2>{title}</h2>{note && <p className="muted small">{note}</p>}{rows.length ? <><table className="hbars"><tbody>{(all ? rows : rows.slice(0, 8)).map((r) => <tr key={r[0] + r[2]}><th scope="row">{r[0]}{r[2] && <small> {r[2]}</small>}</th><td><i style={{ width: `${(r[1] / max) * 100}%` }} /></td><td className="n">{r[1]}명</td></tr>)}</tbody></table>{rows.length > 8 && <button className="link" onClick={() => setAll(!all)}>{all ? "접기" : `${rows.length - 8}개 더 보기`}</button>}</> : <Empty>아직 5명 이상 모인 항목이 없어요.</Empty>}</section>;
+}
+/** 지도교수 명단. 상담 내용은 관리자에게도 보이지 않고 몇 건인지만 나온다 */
+function Advisors() {
+  const [list, setList] = useState<(Advisor & { got: number; done: number })[]>([]), [text, setText] = useState(""), [msg, setMsg] = useState(""), [codes, setCodes] = useState<{ name: string; unit: string; code: string }[]>([]);
+  const load = () => api<{ list: typeof list }>("GET", "/admin/advisors").then((d) => setList(d.list), (e) => setMsg(e.message));
+  useEffect(() => { void load(); }, []);
+  const add = async () => {
+    const r = parseAdvisors(text);
+    if (r.bad.length) return setMsg(`이름과 학부·학과를 확인해 주세요: ${r.bad.slice(0, 3).join(" / ")}${r.bad.length > 3 ? ` 외 ${r.bad.length - 3}줄` : ""}`);
+    try { const d = await api<{ list: typeof codes }>("POST", "/admin/advisors", { list: r.list }); setCodes(d.list); setText(""); setMsg(`${d.list.length}명을 등록했어요.`); await load(); } catch (e) { setMsg((e as Error).message); }
+  };
+  const renew = (a: Advisor) => { if (confirm(`${a.name} 교수님의 코드를 새로 만들까요? 지금 코드는 쓸 수 없게 돼요.`)) void api<{ code: string }>("POST", `/admin/advisors/${a.id}`, {}).then((d) => { setCodes([{ ...a, code: d.code }]); setMsg(""); }, (e) => setMsg(e.message)); };
+  const drop = (a: Advisor) => { if (confirm(`${a.name} 교수님을 명단에서 뺄까요? 학생이 이미 받은 피드백은 남아요.`)) void api("POST", `/admin/advisors/${a.id}`, { remove: true }).then(load, (e) => setMsg(e.message)); };
+  return <section><h2>지도교수 명단</h2><p className="muted small">한 줄에 한 분씩 ‘이름, 학부·학과’를 넣으면 교수님마다 코드가 나와요. 학생이 보낸 내용은 그 교수님만 볼 수 있고, 여기에는 몇 건인지만 나와요.</p>
+    <textarea rows={4} aria-label="지도교수 명단" value={text} onChange={(e) => setText(e.target.value)} placeholder={"홍길동, AI응용학과\n김한성, 컴퓨터공학부"} /><p className="muted small">쓸 수 있는 학부·학과: {homes.map((h) => h.name).join(", ")}</p>
+    <div className="row"><button className="btn main" disabled={!text.trim()} onClick={() => void add()}>등록하고 코드 만들기</button></div>{msg && <p role="status">{msg}</p>}
+    {codes.length > 0 && <div className="note"><b>코드는 지금만 보여요. 교수님께 이 주소와 함께 전해 주세요: {location.origin}/#/advisor</b><p className="pre">{codes.map((c) => `${c.name} (${homeName(c.unit)})  ${c.code}`).join("\n")}</p></div>}
+    {list.length > 0 && <div className="scroll"><table className="plain"><thead><tr><th>이름</th><th>학부·학과</th><th>받은 로드맵</th><th>피드백 보냄</th><th /></tr></thead><tbody>{list.map((a) => <tr key={a.id}><td>{a.name}{a.demo && <span className="tag line">예시</span>}</td><td>{homeName(a.unit)}</td><td>{a.got}</td><td>{a.done}</td><td><button className="link" onClick={() => renew(a)}>코드 새로 만들기</button> <button className="link" onClick={() => drop(a)}>명단에서 빼기</button></td></tr>)}</tbody></table></div>}</section>;
 }
 function Manage() {
   const [q, setQ] = useState(""), [list, setList] = useState<CardData[]>([]), [msg, setMsg] = useState("");

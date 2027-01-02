@@ -106,12 +106,53 @@ export function planActivities(list: Activity[], names: string[], d: ActivityInp
     after[sem] += a.points!; a.comp?.forEach((v, k) => { comp[k] += v; });
     if (fits(a)) why.push("희망 진로와 이어져요");
     const top = a.comp?.map((v, k) => ({ v, k })).filter((x) => x.v > 0).sort((x, y) => Number(focus.includes(y.k)) - Number(focus.includes(x.k)) || y.v - x.v).slice(0, 2);
+    if (!fits(a) && !a.years?.includes(Number(sem[0]))) why.push("포인트 채우기용이에요");
     if (top?.length) why.push(top.map((x) => `${names[x.k]} +${x.v}`).join(", "));
-    else if (!why.length) why.push(byArea[a.area] ?? "부족한 포인트를 채워요");
+    else if (a.area in byArea) why.push(byArea[a.area]);
     if (a.years?.includes(Number(sem[0]))) why.push(`${sem[0]}학년에 맞는 활동이에요`);
     picks.push({ sem, a, why });
   });
   picks.sort((x, y) => x.sem.localeCompare(y.sem) || y.a.points! - x.a.points!);
   const end = SEMS.reduce((n, s) => n + Math.min(CAP, after[s]), 0);
   return { picks, items: picks.map((p) => ({ kind: "extra", sem: p.sem, title: p.a.name, credits: 0, points: p.a.points })), before, after, total: { before: base, after: end }, short: Math.max(0, GOAL - end), comp: { before: comp0, after: comp }, tried };
+}
+
+/** 추천 이유. by는 근거가 학교 자료인지 개발팀이 정한 값인지 */
+export interface Reason { text: string; by: "학교" | "팀" }
+export interface Idea { a: Activity; why: Reason }
+export type GroupId = "career" | "year" | "gap" | "english" | "easy";
+export interface IdeaGroup { id: GroupId; list: Idea[] }
+export interface IdeaInput { items: Item[]; sem: string; career?: string; /** 희망 진로가 없을 때 대신 보는 내 트랙 이름 */ tracks?: string[] }
+
+/** 한 학기에 할 만한 활동을 추천 이유별로 묶는다. 한 활동은 가장 앞선 이유 하나에만 넣는다 */
+export function suggestActivities(list: Activity[], names: string[], d: IdeaInput): IdeaGroup[] {
+  const mine = d.items.filter((i) => i.kind === "extra"), term = Number(d.sem[2]), year = Number(d.sem[0]);
+  const known = new Map(list.map((a) => [actKey(a.name), a]));
+  const comp = names.map((_, k) => mine.reduce((n, i) => n + (known.get(actKey(i.title))?.comp?.[k] ?? 0), 0));
+  const low = comp.some((v) => v > 0) ? comp.indexOf(Math.min(...comp)) : -1;
+  const career = (d.career ?? "").trim(), has = (t: string, a: Activity) => a.about?.some((w) => t.toLowerCase().includes(w.toLowerCase()));
+  const out: Record<GroupId, Idea[]> = { career: [], year: [], gap: [], english: [], easy: [] }, seen = new Set<string>();
+  const rank = new Map<Idea, number>(), put = (g: GroupId, a: Activity, why: Reason, score: number) => { const x = { a, why }; rank.set(x, score); out[g].push(x); };
+  for (const a of list) {
+    const k = actKey(a.name), same = mine.filter((i) => actKey(i.title) === k);
+    if (!a.points || !a.terms?.includes(term) || seen.has(k) || (a.years && !a.years.includes(year)) || same.some((i) => i.sem === d.sem) || (same.length && !a.again)) continue;
+    seen.add(k);
+    const track = (d.tracks ?? []).find((t) => has(t, a)), sum = a.comp?.reduce((x, y) => x + y, 0) ?? 0;
+    if (career && has(career, a)) put("career", a, { text: `희망 진로 ‘${career}’와 이어져요`, by: "팀" }, 1000 + a.points);
+    else if (track) put("career", a, { text: `내 전공(${track})과 이어져요`, by: "팀" }, 900 + a.points);
+    else if (a.area === "전공") put("career", a, { text: "학교가 전공 영역으로 나눈 활동이에요", by: "학교" }, a.points);
+    else if (a.years?.includes(year)) put("year", a, { text: `${year}학년에 하기 좋아요`, by: "팀" }, a.points);
+    else if (low >= 0 && sum && a.comp![low] / sum >= 0.25) put("gap", a, { text: `내 활동에서 가장 적은 ‘${names[low]}’ 점수를 ${a.comp![low]}점 올려요`, by: "학교" }, a.comp![low] - (a.big ? 30 : 0));
+    else if (a.english) put("english", a, { text: "영어로 하거나 영어를 배우는 활동이에요", by: "팀" }, a.points - (a.big ? 100 : 0));
+    else if (!a.big) put("easy", a, { text: "선발이나 준비 부담이 적은 편이에요", by: "팀" }, a.points - (a.again ? 50 : 0));
+  }
+  return (["career", "year", "gap", "english", "easy"] as const).map((id) => ({ id, list: out[id].sort((x, y) => rank.get(y)! - rank.get(x)! || x.a.name.localeCompare(y.a.name, "ko")) })).filter((g) => g.list.length);
+}
+
+/** 졸업 기준까지 남은 포인트와, 아직 덜 채운 남은 학기에 고르게 나눈 속도 */
+export function pace(items: Item[], now: string): { total: number; left: number; sems: number; per: number } {
+  const pt = (s: string) => items.reduce((n, i) => n + (i.sem === s ? i.points ?? 0 : 0), 0);
+  const total = SEMS.reduce((n, s) => n + Math.min(CAP, pt(s)), 0), left = Math.max(0, GOAL - total);
+  const rest = SEMS.filter((s) => s >= now).length, past = SEMS.filter((s) => s < now).reduce((n, s) => n + Math.min(CAP, pt(s)), 0);
+  return { total, left, sems: rest, per: rest ? Math.ceil(Math.max(0, GOAL - past) / rest / 5) * 5 : 0 };
 }

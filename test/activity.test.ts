@@ -1,7 +1,7 @@
 import { test } from "node:test";
 import assert from "node:assert/strict";
 import { readFileSync } from "node:fs";
-import { actKey, planActivities, type Activity, type ActivityInput } from "../shared/activity.ts";
+import { actKey, pace, planActivities, suggestActivities, type Activity, type ActivityInput } from "../shared/activity.ts";
 import { guardActivities } from "../shared/verify.ts";
 import { SEMS, type Item } from "../shared/types.ts";
 
@@ -67,4 +67,25 @@ test("일부러 넣은 비교과 오류를 모두 잡아낸다", () => {
   hit(after.map((i) => ({ ...i, sem: "1-1" })), "actCap");
   hit(after.slice(1), "record");
   hit(after.slice(0, 2), "actTotal");
+});
+
+test("한 학기 추천은 그 학기에 열리는 활동만, 이유 하나씩 붙여 내놓는다", () => {
+  const items = [extra("독서클럽", "1-1", 50, true), extra("집단상담", "2-1", 65)];
+  for (const sem of SEMS) {
+    const all = suggestActivities(data.extras, data.competencies, { items, sem, career: "데이터 분석가" }).flatMap((g) => g.list);
+    assert.equal(new Set(all.map((x) => x.a.name)).size, all.length);
+    for (const { a, why } of all) { assert.ok(a.points && a.terms!.includes(Number(sem[2])) && why.text, a.name); assert.notEqual(a.name, "독서클럽"); assert.ok(!a.years || a.years.includes(Number(sem[0])), a.name); assert.ok(!(sem === "2-1" && a.name === "집단상담")); }
+  }
+});
+test("진로와 이어진다는 말은 진로나 트랙에 그 낱말이 있을 때만 한다", () => {
+  const get = (d: object) => suggestActivities(data.extras, data.competencies, { items: [], sem: "2-1", ...d }).find((g) => g.id === "career")?.list ?? [];
+  assert.equal(get({ career: "데이터 분석가" })[0].a.name, "AI리터러시와 미래역량");
+  assert.match(get({ tracks: ["빅데이터트랙"] })[0].why.text, /빅데이터트랙/);
+  assert.ok(get({}).every((x) => x.why.by === "학교" && x.a.area === "전공"));
+});
+test("부족한 역량은 담은 활동이 있을 때만 말하고, 남은 속도를 정확히 센다", () => {
+  const gap = (items: Item[]) => suggestActivities(data.extras, data.competencies, { items, sem: "2-1" }).find((g) => g.id === "gap");
+  assert.equal(gap([]), undefined); assert.ok(gap([extra("학과전공튜터링", "1-1", 50)])!.list.length);
+  assert.deepEqual(pace([], "2-1"), { total: 0, left: 800, sems: 6, per: 135 });
+  assert.deepEqual(pace([extra("x", "1-1", 300)], "3-1"), { total: 200, left: 600, sems: 4, per: 150 });
 });

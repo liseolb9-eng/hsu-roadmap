@@ -5,9 +5,10 @@ import { addItems, canUndo, createMap, current, deleteMap, ix, moveItems, noteOf
 import { CreditBar } from "./CreditBar.tsx";
 import { Drawer, type AddTarget } from "./Drawer.tsx";
 import { safeDraft } from "../shared/safe.ts";
-import { Optimize, Verify } from "./Guard.tsx";
+import { Verify } from "./Guard.tsx";
+import { SpreadOver } from "./NextTerm.tsx";
 import { Paste } from "./Paste.tsx";
-import { FillActivities } from "./Activities.tsx";
+import { PickActivities } from "./Activities.tsx";
 import { Notices, UnitSelect } from "./Weave.tsx";
 import { trackNotices } from "../shared/trackrules.ts";
 import { NoteButton } from "./Notes.tsx";
@@ -23,7 +24,7 @@ let dragging: DragData | null = null;
 const dragKind = () => (dragging ? ("id" in dragging ? dragging.kind : dragging.add.kind) : null);
 export const startDrag = (e: DragEvent, d: DragData) => { dragging = d; e.dataTransfer.effectAllowed = "move"; e.dataTransfer.setData("text/plain", "roadmap"); };
 
-type Dlg = "fill" | "paste" | "optimize" | "verify" | "redraft" | "edit" | "delete";
+type Dlg = "fill" | "paste" | "verify" | "redraft" | "edit" | "delete";
 
 export function Board() {
   const st = useStore();
@@ -33,6 +34,7 @@ export function Board() {
   const [add, setAdd] = useState<AddTarget | null>(null);
   const [sel, setSel] = useState<string | null>(null);
   const [dlg, setDlg] = useState<Dlg | null>(null);
+  const [spread, setSpread] = useState<string | null>(null);
   const [mob, setMob] = useState(st.now);
   const [drag, setDrag] = useState<{ code?: string; kind: Kind } | null>(null);
   const [mark, setMark] = useState<string[]>([]);
@@ -67,7 +69,8 @@ export function Board() {
       <div className="board-main">
         <MapHead map={map} maps={st.maps} onDlg={setDlg} onAdd={() => open(mob, "course")} />
         <CreditBar s={s} names={{ t1: trackName(map.track1), t2: trackName(map.track2) }} />
-        <Checks list={checks} onWhy={() => setDlg("verify")} onFill={() => setDlg("fill")} onShow={show} onDone={(ids) => setItems(map.items.map((i) => (ids.includes(i.id) ? { ...i, done: true } : i)), `${ids.length}과목을 이수로 표시했어요.`)} onAdd={(c) => setAdd({ sem: st.now, kind: "course", codes: c.codes, note: c.text })} />
+        {map.track1 && !map.items.some((i) => i.kind === "course" && !i.done) && s.total.done < s.total.need && <section className="ask-box"><b>남은 학기에 담은 과목이 없어요. 졸업까지 들을 과목을 채워 드릴까요?</b><div className="row"><button className="btn main" onClick={() => setDlg("redraft")}>네, 채워 주세요</button></div></section>}
+        <Checks list={checks} onWhy={() => setDlg("verify")} onFill={() => setDlg("fill")} onSpread={setSpread} now={st.now} onShow={show} onDone={(ids) => setItems(map.items.map((i) => (ids.includes(i.id) ? { ...i, done: true } : i)), `${ids.length}과목을 이수로 표시했어요.`)} onAdd={(c) => setAdd({ sem: st.now, kind: "course", codes: c.codes, note: c.text })} />
 
         <div className="sem-tabs" role="tablist" aria-label="학기">{SEMS.map((x) => <button key={x} role="tab" aria-selected={mob === x} className={drag?.kind === "course" && !ix.isOpen(drag.code, x) ? "closed" : ""} onClick={() => setMob(x)} onDragOver={(e) => { if (dragging) e.preventDefault(); }} onDrop={(e) => { e.preventDefault(); drop(x); }}>{x}{x === st.now && <i aria-label="지금 학기" />}</button>)}</div>
         <div className="grid-wrap">
@@ -85,7 +88,7 @@ export function Board() {
                 {SEMS.map((x) => {
                   const closed = drag?.kind === "course" && kind === "course" && !ix.isOpen(drag.code, x);
                   return <Cell key={x} sem={x} kind={kind} mob={mob === x} state={!drag ? "" : drag.kind !== kind ? "off" : closed ? "closed" : "ready"} onDrop={() => drop(x)}>
-                    {map.items.filter((i) => i.kind === kind && i.sem === x).sort(order(s)).map((i) => <Card key={i.id} i={i} s={s} marked={mark.includes(i.id)} noted={i.kind === "course" && filled(noteOf(st, i)) > 0} bad={checks.some((c) => c.level === "error" && c.items?.includes(i.id))} onOpen={() => (i.open ? open(x, "course", i) : setSel(i.id))} />)}
+                    {map.items.filter((i) => i.kind === kind && i.sem === x).sort(order(s)).map((i) => <Card key={i.id} i={i} s={s} marked={mark.includes(i.id)} noted={filled(noteOf(st, i)) > 0} bad={checks.some((c) => c.level === "error" && c.items?.includes(i.id))} onOpen={() => (i.open ? open(x, "course", i) : setSel(i.id))} />)}
                     <button className="add" onClick={() => open(x, kind)} aria-label={`${semName(x)} ${name} 추가`}><Plus /></button>
                   </Cell>;
                 })}
@@ -98,11 +101,11 @@ export function Board() {
       {add && <Drawer key={(add.replace?.id ?? "") + add.kind + (add.codes?.join() ?? "")} target={add} map={map} s={s} onSem={(sem) => setAdd({ ...add, sem })} onClose={() => setAdd(null)} />}
       {item && <Detail i={item} s={s} map={map} onClose={() => setSel(null)} />}
       {dlg === "paste" && <Paste map={map} onClose={() => setDlg(null)} />}
-      {dlg === "fill" && <FillActivities map={map} now={st.now} onClose={() => setDlg(null)} />}
-      {dlg === "optimize" && <Optimize map={map} now={st.now} onClose={() => setDlg(null)} />}
+      {dlg === "fill" && <PickActivities map={map} now={st.now} onClose={() => setDlg(null)} />}
+      {spread && <SpreadOver map={map} now={st.now} sem={spread} onClose={() => setSpread(null)} />}
       {dlg === "verify" && <Verify map={map} onClose={() => setDlg(null)} />}
       {dlg === "redraft" && <Redraft map={map} now={st.now} onClose={() => setDlg(null)} />}
-      {dlg === "edit" && <EditInfo map={map} onClose={() => setDlg(null)} />}
+      {dlg === "edit" && <EditInfo map={map} onRedraft={() => setDlg("redraft")} onClose={() => setDlg(null)} />}
       {dlg === "delete" && <Modal title="로드맵 지우기" onClose={() => setDlg(null)}><p>‘{map.title}’의 계획을 지워요. 이수내역은 다른 로드맵에 그대로 남아요. 되돌릴 수 없어요.</p><div className="row"><button className="btn danger" onClick={() => { setDlg(null); void deleteMap(map.id).then(() => toast("로드맵을 지웠어요."), (e) => toast(e.message)); }}>로드맵 지우기</button><button className="btn" onClick={() => setDlg(null)}>그대로 두기</button></div></Modal>}
     </div>
   );
@@ -124,10 +127,8 @@ function MapHead({ map, maps, onDlg, onAdd }: { map: SavedMap; maps: SavedMap[];
       <div className="row tools">
         <button className="btn quiet icon-text" onClick={undo} disabled={!canUndo()}><Undo />되돌리기</button>
         <button className="btn" onClick={() => onDlg("paste")}>성적표 올리기</button>
-        <button className="btn" onClick={() => onDlg("optimize")}>학기 배치 최적화</button>
-        <button className="btn" onClick={() => onDlg("fill")}>비교과 채우기</button>
+        <button className="btn" onClick={() => onDlg("fill")}>비교과 고르기</button>
         <Menu label="더 보기">
-          <button onClick={() => onDlg("redraft")}>남은 학기 초안 다시 만들기</button>
           <button onClick={copy}>사본 만들기</button>
           {!map.rep && <button onClick={() => void setRep(map.id).catch((e) => toast(e.message))}>대표 로드맵으로 정하기</button>}
           <button onClick={() => { if (!map.public) track("로드맵 공개"); patchMap({ public: !map.public }); toast(map.public ? "공개를 껐어요." : "익명으로 공개했어요. 성적과 이수 여부는 보이지 않아요."); }}>{map.public ? "공개 끄기" : "익명으로 공개하기"}</button>
@@ -139,7 +140,7 @@ function MapHead({ map, maps, onDlg, onAdd }: { map: SavedMap; maps: SavedMap[];
   );
 }
 
-function Checks({ list, onWhy, onFill, onShow, onAdd, onDone }: { list: Check[]; onWhy: () => void; onFill: () => void; onShow: (c: Check) => void; onAdd: (c: Check) => void; onDone: (ids: string[]) => void }) {
+function Checks({ list, now, onWhy, onFill, onSpread, onShow, onAdd, onDone }: { list: Check[]; now: string; onWhy: () => void; onFill: () => void; onSpread: (sem: string) => void; onShow: (c: Check) => void; onAdd: (c: Check) => void; onDone: (ids: string[]) => void }) {
   const [all, setAll] = useState(false);
   if (!list.length) return <p className="checks ok">졸업요건에 맞는 계획이에요. 학점, 필수 과목, 개설 학기를 모두 확인했어요. <button className="link" onClick={onWhy}>검사 근거 보기</button></p>;
   const errors = list.filter((c) => c.level === "error").length;
@@ -150,7 +151,8 @@ function Checks({ list, onWhy, onFill, onShow, onAdd, onDone }: { list: Check[];
         <li key={c.id} className={c.level}><span className="lv">{c.level === "error" ? "고치기" : c.level === "warn" ? "확인" : "참고"}</span>
           <span className="tx">{c.text}</span>
           {c.items && <button className="link" onClick={() => onShow(c)}>위치 보기</button>}
-          {c.id === "points" && <button className="link" onClick={onFill}>비교과 채우기</button>}
+          {c.id === "points" && <button className="link" onClick={onFill}>비교과 고르기</button>}
+          {c.id.startsWith("over") && c.sem! >= now && <button className="link" onClick={() => onSpread(c.sem!)}>다른 학기로 옮기기</button>}
           {c.codes && <button className="link" onClick={() => onAdd(c)}>과목 고르기</button>}
           {!!c.done?.length && <button className="link" onClick={() => onDone(c.done!)}>모두 이수로 표시</button>}
           {c.fix && <button className="link" onClick={() => moveItems(c.fix!.move, "옮겼어요.")}>{c.fix.label}</button>}
@@ -212,6 +214,7 @@ function Detail({ i, s, map, onClose }: { i: Item; s: Summary; map: SavedMap; on
         {(i.kind === "course" || (i.kind === "system" && i.credits > 0)) && <label className="field">인정 영역<select value={i.zone ?? ""} onChange={(e) => patchItem(i.id, { zone: (e.target.value || undefined) as Item["zone"] })}><option value="">자동으로 정하기</option>{(["t1", "t2", "gen", "free"] as const).filter((x) => x !== "t2" || map.track2).map((x) => <option key={x} value={x}>{x === "t1" ? trackName(map.track1) || "1트랙" : x === "t2" ? trackName(map.track2) : ZONE_LABEL[x]}</option>)}</select></label>}
         {z?.type === "선필교" && !ix.general.get(i.code ?? "")?.area && <label className="field">선택필수교양 영역<select value={i.area ?? ""} onChange={(e) => patchItem(i.id, { area: e.target.value || undefined })}><option value="">모르겠어요</option>{rules.areas.map((a) => <option key={a}>{a}</option>)}</select></label>}
       </div>
+      {i.kind !== "course" && !i.open && <div className="note-line"><span><b>이 활동에서 한 일</b><small>맡은 일과 결과를 적어 두면 포트폴리오에 쓸 수 있어요.</small></span><NoteButton i={i} /></div>}
       {i.kind === "course" && !i.open && <div className="note-line"><span><b>이 과목에서 배운 것</b><small>과제, 막혔던 점, 시험을 적어 면접 노트로 모아요.</small></span><NoteButton i={i} /></div>}
       <div className="row"><button className="btn main" onClick={onClose}>확인</button><button className="btn danger-line" onClick={() => { removeItem(i.id); onClose(); }}>로드맵에서 빼기</button></div>
     </Modal>
@@ -238,18 +241,19 @@ function Redraft({ map, now, onClose }: { map: SavedMap; now: string; onClose: (
   const run = () => {
     const d = safeDraft(ix, { track1: map.track1, track2: map.track2, career: map.career, now: from, path1: p1, path2: p2, keep: map.items });
     if (!d.ok) { toast(`새 초안이 자동 검사를 통과하지 못해 지금 계획을 그대로 두었어요: ${d.blocked.join(", ")}`); return; }
-    setItems(d.items, "초안을 다시 만들었어요."); track("초안 만들기"); onClose(); };
+    setItems(d.items, plan ? "남은 과목을 다시 골랐어요." : "남은 학기에 과목을 채웠어요."); track("초안 만들기"); onClose(); };
   return (
-    <Modal title="남은 학기 초안 다시 만들기" onClose={onClose}>
-      <p>이수한 과목과 비교과·학사제도·교외활동은 그대로 두고, 계획한 과목 {plan}개를 새 초안으로 바꿔요. 바로 되돌릴 수 있어요.</p>
+    <Modal title={plan ? "남은 과목 다시 고르기" : "남은 과목 채우기"} onClose={onClose}>
+      <p>{pairName(map)}에 맞춰 {plan ? `아직 안 들은 과목 ${plan}개를 새로 골라요. 직접 담은 과목도 바뀌어요.` : "졸업까지 들을 과목을 골라요."} 이수한 과목과 비교과·학사제도·교외활동은 그대로예요. 바로 되돌릴 수 있어요.</p>
       <label className="field">어느 학기부터 채울까요?<SemSelect label="시작 학기" value={from} onChange={setFrom} /></label>
       <PathPick id={map.track1} value={p1} onChange={setP1} /><PathPick id={map.track2} value={p2} onChange={setP2} />
-      <div className="row"><button className="btn main" disabled={!map.track1} onClick={run}>초안 만들기</button></div>
+      <div className="row"><button className="btn main" disabled={!map.track1} onClick={run}>{plan ? "다시 고르기" : "채우기"}</button></div>
       {!map.track1 && <p className="muted">제1트랙을 먼저 골라 주세요.</p>}
     </Modal>
   );
 }
-function EditInfo({ map, onClose }: { map: SavedMap; onClose: () => void }) {
+function EditInfo({ map, onRedraft, onClose }: { map: SavedMap; onRedraft: () => void; onClose: () => void }) {
+  const [was] = useState([map.track1, map.track2]), changed = !!map.track1 && (was[0] !== map.track1 || was[1] !== map.track2), plan = map.items.some((i) => i.kind === "course" && !i.done);
   return (
     <Modal title="진로·트랙 바꾸기" onClose={onClose}>
       <label className="field">로드맵 이름<input maxLength={60} value={map.title} onChange={(e) => patchMap({ title: e.target.value })} /></label>
@@ -258,9 +262,11 @@ function EditInfo({ map, onClose }: { map: SavedMap; onClose: () => void }) {
       <label className="field">제1트랙<TrackSelect label="제1트랙" value={map.track1} onChange={(v) => patchMap({ track1: v, track2: v === map.track2 ? "" : map.track2 })} /></label>
       <label className="field">제2트랙<TrackSelect label="제2트랙" value={map.track2} not={map.track1} empty="없음" onChange={(v) => patchMap({ track2: v })} /></label>
       <Notices list={trackNotices(ix, { unit: map.goals.unit, track1: map.track1, track2: map.track2, items: map.items })} />
+      {changed && <div className="ask-box" aria-live="polite"><b>트랙이 바뀌었어요. {plan ? "남은 과목도 새 트랙에 맞게 다시 고를까요?" : "새 트랙에 맞는 과목을 채워 드릴까요?"}</b>
+        <div className="row"><button className="btn main" onClick={onRedraft}>네, {plan ? "다시 골라" : "채워"} 주세요</button><button className="btn" onClick={onClose}>아니요, 그대로 둘게요</button></div></div>}
       <label className="field">고른 이유<textarea rows={3} maxLength={500} value={map.goals.why ?? ""} onChange={(e) => patchMap({ goals: { ...map.goals, why: e.target.value } })} placeholder="상담 때 매번 설명하지 않도록 적어 두면 상담용 서식에 함께 나와요." /></label>
       <p className="muted">트랙을 바꾸면 이미 담은 과목의 인정 영역을 새 트랙 기준으로 다시 계산해요. 먼저 비교하려면 <a href="#/tracks/switch">트랙 바꿔보기</a>를 쓰세요.</p>
-      <div className="row"><button className="btn main" onClick={onClose}>확인</button></div>
+      {!changed && <div className="row"><button className="btn main" onClick={onClose}>확인</button></div>}
     </Modal>
   );
 }

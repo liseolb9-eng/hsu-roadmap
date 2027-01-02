@@ -31,7 +31,6 @@ function byHand(items: Item[], from: number, caps: Record<string, number>): Item
 
 const cases: { name: string; now: string; goal: Goal; caps: Record<string, number>; base: "그대로" | "손으로" }[] = [
   { name: "새 초안을 학기마다 고르게", now: "1-1", goal: "balance", caps: {}, base: "그대로" },
-  { name: "새 초안에서 4학년을 여유 있게", now: "1-1", goal: "early", caps: {}, base: "그대로" },
   { name: "3학년 2학기를 9학점으로 줄이기", now: "3-1", goal: "keep", caps: { "3-2": 9 }, base: "손으로" },
   { name: "2학년 때 3-2와 4-2를 12학점으로 줄이기", now: "2-1", goal: "keep", caps: { "3-2": 12, "4-2": 12 }, base: "손으로" },
 ];

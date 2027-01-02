@@ -6,12 +6,13 @@ import { gzipSync } from "node:zlib";
 import catalogJson from "../data/catalog.json" with { type: "json" };
 import { SEMS, type Catalog, type Item } from "../shared/types.ts";
 import { LIMIT } from "../shared/note.ts";
+import { LETTER, hideGrades, homeName, type LetterDoc } from "../shared/advisor.ts";
 import type { Db } from "./db.ts";
 import { HttpError, cleanGoals, cleanItems, cleanNote, text } from "./validate.ts";
 
 const catalog = catalogJson as unknown as Catalog;
 const trackName = new Map(catalog.tracks.map((t) => [t.id, t.name]));
-const BADGES = ["졸업생", "추천", "우수"], COUNTED = ["초안 만들기", "계획 최적화", "비교과 채우기", "선배 활동 담기", "학점 배분", "문 열어두기", "성적 붙여넣기", "트랙 추천", "트랙 비교", "트랙 바꿔보기", "학기 마치기", "로드맵 공개", "포트폴리오 저장", "과목 기록", "면접 노트 저장"];
+const BADGES = ["졸업생", "추천", "우수"], COUNTED = ["초안 만들기", "다음 학기 맞추기", "비교과 고르기", "비교과 채우기", "선배 활동 담기", "학점 배분", "문 열어두기", "성적 붙여넣기", "트랙 추천", "트랙 비교", "트랙 바꿔보기", "학기 마치기", "로드맵 공개", "포트폴리오 저장", "과목 기록", "면접 노트 저장"];
 const DAY = 86400_000, MIN_GROUP = 5, MAX_BODY = 400_000, MAX_NOTES = 3_000_000;
 export const sha = (s: string) => createHash("sha256").update(s).digest("hex");
 const ALPHA = "ABCDEFGHJKMNPQRSTVWXYZ23456789";
@@ -20,6 +21,8 @@ const normCode = (s: string) => s.toUpperCase().replace(/[^A-Z0-9]/g, "");
 export const codeHash = (code: string) => sha("code:" + normCode(code));
 
 interface UserRow { id: string; now: string; record: string; version: number; seen: number }
+interface AdvisorRow { id: string; name: string; unit: string; demo: number }
+interface LetterRow { id: string; user_id: string; advisor_id: string; name: string; title: string; data: string; sent: number; opened: number; reply: string; replied: number; seen: number }
 interface MapRow { id: string; user_id: string | null; title: string; career: string; track1: string; track2: string; items: string; after: string; goals: string; version: number; rep: number; public: number; badge: string; imports: number; demo: number; created: number; updated: number }
 
 const TYPES: Record<string, string> = { ".html": "text/html; charset=utf-8", ".js": "text/javascript; charset=utf-8", ".mjs": "text/javascript; charset=utf-8", ".css": "text/css; charset=utf-8", ".svg": "image/svg+xml", ".woff2": "font/woff2", ".json": "application/json", ".png": "image/png", ".webp": "image/webp", ".ico": "image/x-icon" };
@@ -31,7 +34,8 @@ export function createApp({ db, adminKey, dist, secure = false }: { db: Db; admi
     if (statSync(p).isDirectory()) return walk(p);
     const type = TYPES[extname(p)] ?? "application/octet-stream", body = readFileSync(p);
     const zip = /text|json|svg/.test(type) && body.length > 1000;
-    files.set("/" + relative(dist!, p), { body, gz: zip ? gzipSync(body) : undefined, type, immutable: p.includes("assets") });
+    // 윈도우는 경로를 \ 로 나누므로 주소에 맞게 / 로 바꾼다
+    files.set("/" + relative(dist!, p).replaceAll("\\", "/"), { body, gz: zip ? gzipSync(body) : undefined, type, immutable: p.includes("assets") });
   });
   if (dist && existsSync(dist)) walk(dist);
 
@@ -53,6 +57,11 @@ export function createApp({ db, adminKey, dist, secure = false }: { db: Db; admi
     return u;
   };
   const admin = (req: IncomingMessage) => { if (cookies(req).adm !== adminToken) throw new HttpError(401, "관리자 로그인이 필요해요."); };
+  const advisorOf = (req: IncomingMessage): AdvisorRow => {
+    const t = cookies(req).adv, a = t && db.get<AdvisorRow>("SELECT a.id,a.name,a.unit,a.demo FROM advisor_sessions s JOIN advisors a ON a.id=s.advisor_id WHERE s.token_hash=? AND a.active=1", sha(t));
+    if (!a) throw new HttpError(401, "교수님 코드를 입력해 주세요.");
+    return a;
+  };
   const login = (res: ServerResponse, userId: string) => { const t = randomBytes(24).toString("base64url"); db.run("INSERT INTO sessions VALUES(?,?,?)", sha(t), userId, Date.now()); setCookie(res, "sid", t, 400); };
   const body = async (req: IncomingMessage): Promise<Record<string, unknown>> => {
     if (!/^application\/json/.test(req.headers["content-type"] ?? "")) throw new HttpError(415, "JSON 요청만 받을 수 있어요.");
@@ -138,6 +147,60 @@ export function createApp({ db, adminKey, dist, secure = false }: { db: Db; admi
       return { version: v + 1 };
     }],
     ["DELETE", /^\/api\/notes$/, async (req) => { const u = userOf(req), b = await body(req); db.run("DELETE FROM notes WHERE user_id=? AND key=?", u.id, text(b.key, 90)); return {}; }],
+    // 상담용 로드맵은 학생이 고른 교수 한 명만 읽는다. 관리자 화면과 통계에는 내용을 넣지 않는다
+    ["GET", /^\/api\/advisors$/, (req) => { userOf(req); return { list: db.all<AdvisorRow>("SELECT id,name,unit,demo FROM advisors WHERE active=1 ORDER BY name").map((a) => ({ ...a, demo: !!a.demo })) }; }],
+    ["GET", /^\/api\/letters$/, (req) => ({ list: db.all<LetterRow & { advisor: string; unit: string }>("SELECT l.*, a.name advisor, a.unit FROM letters l JOIN advisors a ON a.id=l.advisor_id WHERE l.user_id=? ORDER BY max(l.sent,l.replied) DESC", userOf(req).id).map((l) => ({ id: l.id, advisorId: l.advisor_id, advisor: l.advisor, unit: l.unit, title: l.title, sent: l.sent, opened: !!l.opened, reply: l.reply, replied: l.replied, seen: !!l.seen })) })],
+    ["POST", /^\/api\/letters$/, async (req) => {
+      const u = userOf(req), b = await body(req), name = text(b.name, LETTER.name).trim(), to = text(b.advisorId, 40), gpa = b.gpa === true;
+      if (!name) throw new HttpError(400, "교수님이 알아볼 수 있게 이름을 적어 주세요.");
+      if (!db.get("SELECT 1 FROM advisors WHERE id=? AND active=1", to)) throw new HttpError(404, "지금은 이 교수님께 보낼 수 없어요. 목록에서 다시 골라 주세요.");
+      const items = cleanItems(b.items ?? [], null);
+      const doc: LetterDoc = { now: sem(b.now), career: text(b.career, 60).trim(), track1: track(b.track1), track2: track(b.track2), items: gpa ? items : hideGrades(items), after: text(b.after, 3000), why: text(b.why, 500), ask: text(b.ask, LETTER.ask), gpa };
+      const title = text(b.title, 60).trim() || "내 로드맵", data = JSON.stringify(doc), t = Date.now();
+      return db.tx(() => {
+        // 아직 답이 없는 교수에게 다시 보내면 새 내용으로 바꾼다
+        const old = db.get<{ id: string }>("SELECT id FROM letters WHERE user_id=? AND advisor_id=? AND reply=''", u.id, to);
+        if (old) { db.run("UPDATE letters SET name=?,title=?,data=?,sent=?,opened=0 WHERE id=?", name, title, data, t, old.id); return { id: old.id }; }
+        if (db.get<{ n: number }>("SELECT count(*) n FROM letters WHERE user_id=?", u.id)!.n >= LETTER.max) throw new HttpError(400, `보낸 기록은 ${LETTER.max}개까지 남길 수 있어요. 지난 기록을 지워 주세요.`);
+        const id = randomUUID();
+        db.run("INSERT INTO letters(id,user_id,advisor_id,name,title,data,sent) VALUES(?,?,?,?,?,?,?)", id, u.id, to, name, title, data, t);
+        count("교수님께 보내기");
+        return { id };
+      });
+    }],
+    ["POST", /^\/api\/letters\/([\w-]+)\/seen$/, async (req, _res, [id]) => { const u = userOf(req); await body(req); db.run("UPDATE letters SET seen=1 WHERE id=? AND user_id=? AND replied>0", id, u.id); return {}; }],
+    ["DELETE", /^\/api\/letters\/([\w-]+)$/, async (req, _res, [id]) => { const u = userOf(req); await body(req); db.run("DELETE FROM letters WHERE id=? AND user_id=?", id, u.id); return {}; }],
+    ["POST", /^\/api\/advisor\/login$/, async (req, res) => {
+      const b = await body(req), a = db.get<{ id: string }>("SELECT id FROM advisors WHERE code_hash=? AND active=1", codeHash(text(b.code, 40)));
+      if (!a) throw new HttpError(404, "교수님 코드를 찾을 수 없어요. 글자를 다시 확인해 주세요.");
+      const t = randomBytes(24).toString("base64url");
+      db.run("INSERT INTO advisor_sessions VALUES(?,?,?)", sha(t), a.id, Date.now());
+      setCookie(res, "adv", t, 120);
+      return {};
+    }],
+    ["POST", /^\/api\/advisor\/end$/, async (req, res) => { await body(req); const t = cookies(req).adv; if (t) db.run("DELETE FROM advisor_sessions WHERE token_hash=?", sha(t)); setCookie(res, "adv", "", 0); return {}; }],
+    ["GET", /^\/api\/advisor$/, (req) => {
+      const a = advisorOf(req);
+      return { name: a.name, unit: a.unit, demo: !!a.demo, list: db.all<LetterRow>("SELECT * FROM letters WHERE advisor_id=? ORDER BY replied>0, sent DESC", a.id).map((l) => { const d = JSON.parse(l.data) as LetterDoc; return { id: l.id, name: l.name, now: d.now, career: d.career, track1: d.track1, track2: d.track2, sent: l.sent, opened: !!l.opened, replied: l.replied }; }) };
+    }],
+    ["POST", /^\/api\/advisor\/letters\/([\w-]+)\/open$/, async (req, _res, [id]) => {
+      const a = advisorOf(req); await body(req);
+      const l = db.get<LetterRow>("SELECT * FROM letters WHERE id=? AND advisor_id=?", id, a.id);
+      if (!l) throw new HttpError(404, "학생이 보낸 것을 거두었거나 없는 로드맵이에요.");
+      if (!l.opened) db.run("UPDATE letters SET opened=1 WHERE id=?", id);
+      return { id: l.id, name: l.name, title: l.title, sent: l.sent, reply: l.reply, replied: l.replied, doc: JSON.parse(l.data) };
+    }],
+    ["POST", /^\/api\/advisor\/letters\/([\w-]+)\/reply$/, async (req, _res, [id]) => {
+      const a = advisorOf(req), b = await body(req), reply = text(b.reply, LETTER.reply).trim(), t = Date.now();
+      if (!reply) throw new HttpError(400, "피드백을 적어 주세요.");
+      const l = db.get<LetterRow>("SELECT * FROM letters WHERE id=? AND advisor_id=?", id, a.id);
+      if (!l) throw new HttpError(404, "학생이 보낸 것을 거두었거나 없는 로드맵이에요.");
+      // 읽는 사이 학생이 새로 보냈으면 옛 내용에 답하지 않게 한다
+      if (l.sent !== b.sent) throw new HttpError(409, "그사이 학생이 로드맵을 새로 보냈어요. 새 내용을 불러올게요.");
+      db.run("UPDATE letters SET reply=?, replied=?, seen=0 WHERE id=?", reply, t, id);
+      if (!l.replied) count("교수님 피드백");
+      return { replied: t };
+    }],
     ["GET", /^\/api\/explore$/, (_req, _res, _p, q) => {
       const t = track(q.get("track")), badge = BADGES.includes(q.get("badge") ?? "") ? q.get("badge")! : "", word = text(q.get("q"), 40).trim(), page = Math.max(0, Math.min(200, Number(q.get("page")) || 0));
       // 검색어는 제목·진로뿐 아니라 트랙 이름에서도 찾는다
@@ -179,6 +242,20 @@ export function createApp({ db, adminKey, dist, secure = false }: { db: Db; admi
       if (b.hide) db.run("UPDATE roadmaps SET public=0, badge='' WHERE id=?", id);
       else db.run("UPDATE roadmaps SET badge=? WHERE id=?", BADGES.includes(b.badge as string) ? (b.badge as string) : "", id);
       return {};
+    }],
+    ["GET", /^\/api\/admin\/advisors$/, (req) => { admin(req); return { list: db.all<AdvisorRow & { got: number; done: number }>("SELECT a.id,a.name,a.unit,a.demo, count(l.id) got, count(CASE WHEN l.replied>0 THEN 1 END) done FROM advisors a LEFT JOIN letters l ON l.advisor_id=a.id WHERE a.active=1 GROUP BY a.id ORDER BY a.unit, a.name").map((a) => ({ ...a, demo: !!a.demo })) }; }],
+    ["POST", /^\/api\/admin\/advisors$/, async (req) => {
+      admin(req);
+      const b = await body(req), list = (Array.isArray(b.list) ? b.list : []).map((x) => ({ name: text(x?.name, LETTER.name).trim(), unit: text(x?.unit, 12) }));
+      if (!list.length || list.length > 500 || list.some((x) => !x.name || !homeName(x.unit))) throw new HttpError(400, "이름과 학부·학과를 확인해 주세요.");
+      return { list: db.tx(() => list.map((x) => { const id = randomUUID(), code = newCode(); db.run("INSERT INTO advisors(id,name,unit,code_hash,created) VALUES(?,?,?,?,?)", id, x.name, x.unit, codeHash(code), Date.now()); return { id, ...x, code }; })) };
+    }],
+    ["POST", /^\/api\/admin\/advisors\/([\w-]+)$/, async (req, _res, [id]) => {
+      admin(req);
+      const b = await body(req), code = newCode();
+      // 명단에서 빼도 학생이 받은 피드백은 남긴다. 코드를 바꾸면 이전 코드로 들어온 기기도 나가게 한다
+      db.tx(() => { db.run(b.remove === true ? "UPDATE advisors SET active=0, code_hash=? WHERE id=?" : "UPDATE advisors SET code_hash=? WHERE id=?", codeHash(code), id); db.run("DELETE FROM advisor_sessions WHERE advisor_id=?", id); });
+      return b.remove === true ? {} : { code };
     }],
     ["POST", /^\/api\/admin\/recommended$/, async (req) => {
       admin(req);

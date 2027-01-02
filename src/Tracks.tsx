@@ -10,17 +10,50 @@ import { Empty, TrackSelect, go, useRoute } from "./ui.tsx";
 import { Programs } from "./Programs.tsx";
 import { RulesBox } from "./Guard.tsx";
 import { Notices, UnitSelect, Weave } from "./Weave.tsx";
-import { canFirst, changeNotices, trackNotices } from "../shared/trackrules.ts";
+import { canFirst, changeNotices, trackNotices, trackRules, trackStage } from "../shared/trackrules.ts";
 
 const TABS = [["", "나에게 맞는 트랙"], ["weave", "트랙 엮기"], ["compare", "조합 비교"], ["switch", "트랙 바꿔보기"], ["programs", "MD·특별과정"]];
+/** 트랙을 정한 학생에게는 찾기부터 권하지 않는다. 찾기·비교·바꿔보기는 바꿀 마음이 있다고 답한 뒤에 나온다 */
+const MINE = [["", "내 트랙"], ["weave", "트랙 엮기"], ["programs", "MD·특별과정"]];
 export function Tracks() {
-  const [path] = useRoute(), tab = path.split("/")[1] ?? "";
+  const st = useStore(), [path] = useRoute(), tab = path.split("/")[1] ?? "", stage = trackStage(ix, st.now, current(st));
+  if (stage !== "find") {
+    const deep = !MINE.some(([k]) => k === tab);
+    return (
+      <div className="page">
+        <div className="page-head"><h1>내 트랙</h1></div>
+        <nav className="subtabs" aria-label="내 트랙 메뉴">{MINE.map(([k, n]) => <a key={k} href={`#/tracks${k ? "/" + k : ""}`} aria-current={tab === k || (deep && !k) ? "page" : undefined}>{n}</a>)}</nav>
+        {deep && <div><a className="back" href="#/tracks">내 트랙으로</a></div>}
+        {tab === "weave" ? <Weave /> : tab === "programs" ? <Programs /> : tab === "find" ? <Find /> : tab === "compare" ? <Compare /> : tab === "switch" ? <Switch /> : <MyTrack locked={stage === "locked"} />}
+      </div>
+    );
+  }
   return (
     <div className="page">
       <div className="page-head"><h1>트랙 찾기</h1></div>
       <nav className="subtabs" aria-label="트랙 찾기 메뉴">{TABS.map(([k, n]) => <a key={k} href={`#/tracks${k ? "/" + k : ""}`} aria-current={tab === k ? "page" : undefined}>{n}</a>)}</nav>
       {tab === "weave" ? <Weave /> : tab === "compare" ? <Compare /> : tab === "switch" ? <Switch /> : tab === "programs" ? <Programs /> : <Find />}
     </div>
+  );
+}
+function MyTrack({ locked }: { locked: boolean }) {
+  const st = useStore(), map = current(st)!, s = useMemo(() => summarize(ix, map), [map.items, map.track1, map.track2, st.record]), [say, setSay] = useState<"stay" | "change" | null>(null);
+  const rows = ([["t1", map.track1], ["t2", map.track2]] as const).filter(([, id]) => id), left = rows.reduce((n, [z]) => n + Math.max(0, s.zones[z].need - s.zones[z].done), 0);
+  return (
+    <section className="next-term" aria-label="내 트랙 확인">
+      <div><h2>{locked ? pairName(map) : "지금 트랙, 계속 갈까요?"}</h2>
+        <ul className="my-tracks">{rows.map(([z, id]) => <li key={z}><b>{trackName(id)}</b><span>{s.zones[z].done}/{s.zones[z].need}학점 이수</span></li>)}</ul></div>
+      {locked ? <p className="note">트랙 변경은 3~7학기에만 신청할 수 있어서, 지금은 이 조합으로 마무리하면 돼요. <a href={trackRules.sources.track[1]} target="_blank" rel="noreferrer">{trackRules.sources.track[0]}</a></p> : <>
+        <div className="opts next-opts two-opts">
+          <button className="opt" aria-pressed={say === "stay"} onClick={() => setSay("stay")}><b>네, 계속 갈게요</b></button>
+          <button className="opt" aria-pressed={say === "change"} onClick={() => setSay("change")}><b>바꿀까 고민돼요</b></button></div>
+        {say === "stay" && <p className="note" aria-live="polite">{left > 0 ? `좋아요. 전공 ${left}학점을 더 들으면 돼요.` : "좋아요. 전공 학점은 모두 채웠어요."} <a href="#/">로드맵 보기</a></p>}
+        {say === "change" && <div className="next-more" aria-live="polite"><h3>바꿀 트랙은 정했어요?</h3>
+          <div className="opts next-opts two-opts">
+            <a className="opt" href="#/tracks/find"><b>아직 못 정했어요</b><small>끌리는 일로 맞는 트랙을 찾아요</small></a>
+            <a className="opt" href="#/tracks/switch"><b>네, 정했어요</b><small>들은 과목이 얼마나 인정되는지 봐요</small></a></div></div>}
+      </>}
+    </section>
   );
 }
 interface Pairs { min: number; pairs: { a: string; b: string; n: number; demo: number }[] }
