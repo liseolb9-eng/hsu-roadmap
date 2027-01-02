@@ -53,8 +53,6 @@ export function skillIdeas(ix: Index, r: Pick<Roadmap, "track1" | "track2" | "it
   return [...groups].filter(([, l]) => l.length >= 2).sort((a, b) => b[1].length - a[1].length)
     .map(([name, l]) => ({ name: name.slice(0, SKILL.name), proof: [...l].sort((a, b) => g(a) - g(b)).slice(0, 3).map((i) => i.title).join(", ").slice(0, SKILL.proof) }));
 }
-export const parseSkills = (v?: string): Skill[] => (v ?? "").split("\n").map((l) => { const [name = "", proof = ""] = l.split("\t"); return { name, proof }; }).filter((x) => x.name || x.proof).slice(0, MAX_SKILLS);
-export const saveSkills = (l: Skill[]) => l.map((x) => `${x.name.replace(/[\t\n]/g, " ").slice(0, SKILL.name)}\t${x.proof.replace(/[\t\n]/g, " ").slice(0, SKILL.proof)}`).join("\n");
 
 /** 대표 경험에 쓴 활동을 뺀, 마친 비교과·대외활동 */
 export function otherActs(items: Item[], used: Case[]): Item[] {
@@ -82,9 +80,9 @@ export function toCvMarkdown(
   if (meta.link?.trim()) lines.push(`- **링크:** ${meta.link.trim()}`);
   lines.push("");
 
-  const skills = map.goals.skills ? parseSkills(map.goals.skills) : skillIdeas(ix, map).slice(0, MAX_SKILLS);
+  const skills = skillIdeas(ix, map).slice(0, MAX_SKILLS);
   if (skills.length) {
-    lines.push("## 핵심 역량");
+    lines.push("## 전공 역량");
     for (const sk of skills) lines.push(`- **${sk.name}:** ${sk.proof}`);
     lines.push("");
   }
@@ -141,9 +139,8 @@ export function toPortfolioMarkdown(
   lines.push(`한성대학교 ${meta.pairName}${meta.gpa && s.gpa !== null ? ` · 평점 ${s.gpa.toFixed(2)} / 4.5` : ""}`);
   if (meta.mail?.trim() || meta.link?.trim()) lines.push([meta.mail?.trim(), meta.link?.trim()].filter(Boolean).join(" · "));
   lines.push("");
-  if (map.goals.intro?.trim()) lines.push(map.goals.intro.trim(), "");
   if (skills.length) {
-    lines.push("## 핵심 역량");
+    lines.push("## 전공 역량");
     for (const sk of skills) lines.push(`- **${sk.name}:** ${sk.proof}`);
     lines.push("");
   }

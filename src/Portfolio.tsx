@@ -1,8 +1,8 @@
 import { useMemo, useState, type ReactNode } from "react";
 import { check, rules, summarize } from "../shared/plan.ts";
 import {
-  MAX_CASES, MAX_SKILLS, cases, otherActs, parseSkills, pickedCases, ranked,
-  saveCases, skillIdeas, toCvMarkdown, toPortfolioMarkdown, type Case, type Skill,
+  MAX_CASES, MAX_SKILLS, cases, missing, otherActs, pickedCases, ranked,
+  saveCases, skillIdeas, unsure, toCvMarkdown, toPortfolioMarkdown, type Case, type Skill,
 } from "../shared/portfolio.ts";
 import { LIMIT, safeLink } from "../shared/note.ts";
 import { SEMS, semName } from "../shared/types.ts";
@@ -72,6 +72,7 @@ export function Portfolio() {
   return <Papers form={form} tabs={tabs} />;
 }
 
+const GAP = { what: ["문제와 만든 것", "works"], role: ["내 역할", "works"], fix: ["해결 과정", "troubles"], result: ["결과", "works"] } as const;
 function Papers({ form, tabs }: { form: "cv" | "job" | "plan"; tabs: ReactNode }) {
   const st = useStore();
   const [id, setId] = useState((st.maps.find((m) => m.rep) ?? st.maps[0]).id);
@@ -83,7 +84,7 @@ function Papers({ form, tabs }: { form: "cv" | "job" | "plan"; tabs: ReactNode }
   const s = useMemo(() => summarize(ix, map), [map]);
   const all = useMemo(() => ranked(cases(st.notes)), [st.notes]);
   const picked = useMemo(() => pickedCases(all, map.goals.cases), [all, map.goals.cases]);
-  const skills = useMemo(() => (map.goals.skills ? parseSkills(map.goals.skills) : skillIdeas(ix, map).slice(0, MAX_SKILLS)), [map]);
+  const skills = useMemo(() => skillIdeas(ix, map).slice(0, MAX_SKILLS), [map]);
   const doneActs = useMemo(() => map.items.filter((i) => i.done && i.kind !== "course"), [map.items]);
   const goal = (k: string, v: string) => patchMap({ goals: { ...map.goals, [k]: v } }, map.id);
   const toggleCase = (c: Case) => {
@@ -163,6 +164,9 @@ function Papers({ form, tabs }: { form: "cv" | "job" | "plan"; tabs: ReactNode }
           </div>
         )}
 
+        {form === "job" && picked.some((c) => missing(c).length > 0 || unsure(c)) && <ul className="port-gaps">{picked.map((c) => { const gaps = missing(c); return (gaps.length > 0 || unsure(c)) && (
+          <li key={c.id}><b>{c.work.title.trim() || "이름 없음"}</b> {gaps.length > 0 && <>비어 있어요: {gaps.map((k) => <a key={k} href={`#/term/note?k=${encodeURIComponent(c.note.key)}&s=${GAP[k][1]}`}>{GAP[k][0]} 적기</a>)}</>}{unsure(c) && <span className="muted"> 프로젝트가 여러 개인 과목이라 막혔던 점은 자동으로 잇지 못했어요.</span>}</li>); })}</ul>}
+
         {form !== "plan" && <details className="port-meta">
           <summary>출력 문서에 이름·연락처 넣기 (선택 · 이 기기에만 저장)</summary>
           <div className="port-meta-fields">
@@ -219,7 +223,7 @@ function CvSheet({ map, name, mail, link, gpa, s, skills, list }: P & { mail: st
 
       {skills.length > 0 && (
         <section className="cv-sec">
-          <h3>핵심 역량</h3>
+          <h3>전공 역량</h3>
           <ul className="job-skills">{skills.map((x, i) => <li key={i}><b>{x.name}</b><span>{x.proof}</span></li>)}</ul>
         </section>
       )}
@@ -281,7 +285,7 @@ function CvSheet({ map, name, mail, link, gpa, s, skills, list }: P & { mail: st
 
 /** 대표 과제·프로젝트를 문제-역할-해결-결과 구조로 추출하는 포트폴리오 서식 */
 function JobSheet({ map, name, mail, link, gpa, s, skills, picked, totalCases }: P & { mail: string; link: string; skills: Skill[]; picked: Case[]; totalCases: number }) {
-  const acts = otherActs(map.items, picked), url = safeLink(link), intro = map.goals.intro?.trim();
+  const acts = otherActs(map.items, picked), url = safeLink(link);
   if (!totalCases) {
     return (
       <Empty>
@@ -300,7 +304,6 @@ function JobSheet({ map, name, mail, link, gpa, s, skills, picked, totalCases }:
           {gpa && s.gpa !== null && <li>평점 {s.gpa.toFixed(2)} / 4.5</li>}
         </ul>
       </div>
-      {intro && <p className="job-intro">{intro}</p>}
       {skills.length > 0 && <ul className="job-skills">{skills.map((x, i) => <li key={i}><b>{x.name}</b><span>{x.proof}</span></li>)}</ul>}
       {picked.length ? picked.map((c) => <CaseSheet key={c.id} c={c} />) : <p className="hole no-print">위에서 포트폴리오에 포함할 과제·프로젝트를 하나 이상 눌러 주세요.</p>}
       {acts.length > 0 && <section className="job-acts"><h3>그 밖의 활동</h3><ul>{acts.map((i) => <li key={i.id}><span>{semName(i.sem)}</span>{i.title}</li>)}</ul></section>}

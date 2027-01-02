@@ -3,9 +3,9 @@ import assert from "node:assert/strict";
 import { readFileSync } from "node:fs";
 import { Index } from "../shared/plan.ts";
 import { emptyNote, mergeNote, toText, type Note } from "../shared/note.ts";
-import { CASE_QUESTIONS, answer, unsure, cases, missing, otherActs, parseSkills, pickedCases, saveCases, saveSkills, skillIdeas, toCvMarkdown, toPortfolioMarkdown } from "../shared/portfolio.ts";
+import { CASE_QUESTIONS, answer, unsure, cases, missing, otherActs, pickedCases, saveCases, skillIdeas, toCvMarkdown, toPortfolioMarkdown } from "../shared/portfolio.ts";
 import { summarize } from "../shared/plan.ts";
-import { cleanGoals, cleanNote } from "../server/validate.ts";
+import { cleanNote } from "../server/validate.ts";
 import type { Item } from "../shared/types.ts";
 
 const ix = new Index(JSON.parse(readFileSync(new URL("../data/catalog.json", import.meta.url), "utf8")));
@@ -25,15 +25,13 @@ test("고르기 전에는 잘 채운 기록 두 개를, 고른 뒤에는 고른 
   assert.deepEqual(pickedCases(all, "없는 기록,b").map((c) => c.id), ["b"]);
   assert.deepEqual(missing(all[0]), ["role", "result"]);
 });
-test("역량은 이수한 전공 과목 두 개 이상에서만 제안하고, 고친 내용을 그대로 되살린다", () => {
+test("역량은 이수한 전공 과목 두 개 이상에서만 정리한다", () => {
   const t = ix.catalog.tracks.find((x) => x.name === "빅데이터트랙")!;
   const items: Item[] = t.courses.slice(0, 8).map((c, n) => ({ id: "i" + n, kind: "course", sem: "2-1", title: ix.course(c.code).name, code: c.code, credits: 3, done: n < 6 }));
   const ideas = skillIdeas(ix, { track1: t.id, track2: "", items }), done = new Set(items.filter((i) => i.done).map((i) => i.title));
   assert.ok(ideas.length > 0);
   for (const x of ideas) for (const n of x.proof.split(", ")) assert.ok(done.has(n), n);
   assert.deepEqual(skillIdeas(ix, { track1: t.id, track2: "", items: items.map((i) => ({ ...i, done: false })) }), []);
-  const l = [{ name: "데이터 분석", proof: "SQL, 통계" }, { name: "", proof: "" }];
-  assert.deepEqual(parseSkills(cleanGoals({ skills: saveSkills(l) }).skills), [l[0]]);
 });
 test("결과와 활동 기록이 저장, 합치기, 파일 저장에서 사라지지 않는다", () => {
   const n = cleanNote(note("t:공모전", [work("a", { kind: "활동", result: "3위" })]));
