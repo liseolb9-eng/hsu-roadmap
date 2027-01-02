@@ -4,6 +4,7 @@ import { rules } from "../shared/plan.ts";
 import { semName, type Item, type Kind, type Offer, type Zone } from "../shared/types.ts";
 import { ROWS, rowOf, schoolActs, type System } from "../shared/more.ts";
 import { activities, addItems, current, ix, setCredits, systemOf, trackName, useStore, type SavedMap } from "./store.ts";
+import { ActIdeas, ActPace } from "./Activities.tsx";
 import { CreditSelect, startDrag } from "./Board.tsx";
 import { SeniorTips } from "./Seniors.tsx";
 import { SemSelect, TYPE_LABEL, X, ZONE_LABEL } from "./ui.tsx";
@@ -12,7 +13,7 @@ export interface AddTarget { sem: string; kind: Kind; replace?: Item; codes?: st
 type Tab = "t1" | "t2" | "gen" | "all";
 
 export function Drawer({ target, map, onSem, onClose }: { target: AddTarget; map: SavedMap; s: Summary; onSem: (s: string) => void; onClose: () => void }) {
-  const [kind, setKind] = useState<Kind>(target.kind);
+  const now = useStore().now, [kind, setKind] = useState<Kind>(target.kind);
   const z = target.replace?.zone;
   const [tab, setTab] = useState<Tab>(target.codes ? "all" : z === "free" ? "all" : z && z !== "t1" ? z : map.track1 ? "t1" : "all");
   const [q, setQ] = useState(""), [only, setOnly] = useState(!target.codes), [mod, setMod] = useState(""), [area, setArea] = useState(target.replace?.area ?? "");
@@ -40,6 +41,7 @@ export function Drawer({ target, map, onSem, onClose }: { target: AddTarget; map
       <div className="drawer-sem"><SemSelect label="담을 학기" value={target.sem} onChange={onSem} /><span>에 담아요. 끌어서 보드에 놓아도 돼요.</span></div>
       {!target.replace && !target.codes && <div className="chips" role="group" aria-label="종류">{ROWS.map(([k, n]) => <button key={k} aria-pressed={rowOf(kind) === k} onClick={() => setKind(k)}>{n}</button>)}</div>}
       {kind === "external" && <><p className="drawer-lead">하고 싶은 일에 한 걸음 가까워지는 활동이에요.</p><SchoolActs key={target.sem[0]} sem={target.sem} /></>}
+      {kind === "extra" && <ActPace items={map.items} sem={target.sem} now={now} />}
       {/* 전공 자리를 고르거나 검사에서 온 과목 목록을 볼 때는 교양을 권하지 않는다 */}
       {!target.codes && z !== "t1" && z !== "t2" && <SeniorTips map={map} sem={target.sem} kind={kind} replace={target.replace} onAdded={() => { if (target.replace) onClose(); }} />}
       {kind === "course" ? <>
@@ -59,7 +61,11 @@ export function Drawer({ target, map, onSem, onClose }: { target: AddTarget; map
           </li>;
         })}{!list.length && <li className="none">맞는 과목이 없어요. 검색어를 줄이거나 ‘열리는 과목만 보기’를 꺼 보세요.</li>}</ul>
         <Custom onAdd={(title, credits, zone) => put({ kind: "course", title, credits, zone })} hasT2={!!map.track2} />
-      </> : <Acts key={kind} kind={kind === "extra" ? "extra" : "external"} sem={target.sem} onAdd={put} />}
+      </> : kind === "extra" ? <>
+        {/* 지난 학기에는 이미 한 활동을 적는 것이라 추천 대신 전체 목록을 편다 */}
+        {target.sem >= now && <ActIdeas map={map} sem={target.sem} now={now} />}
+        <details className="act-all" key={String(target.sem >= now)} open={target.sem < now}><summary>전체 비교과에서 찾거나 직접 쓰기</summary><div><Acts kind="extra" sem={target.sem} onAdd={put} /></div></details>
+      </> : <Acts key={kind} kind="external" sem={target.sem} onAdd={put} />}
     </aside>
   );
 }

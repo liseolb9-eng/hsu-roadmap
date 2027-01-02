@@ -1,10 +1,12 @@
 import { useMemo, useState } from "react";
+import { createPortal } from "react-dom";
 import activitiesJson from "../data/activities.json";
 import { pace, planActivities, suggestActivities, type Activity, type GroupId } from "../shared/activity.ts";
 import { rules } from "../shared/plan.ts";
 import { guardActivities } from "../shared/verify.ts";
-import { SEMS, semName } from "../shared/types.ts";
+import { SEMS, semName, type Item } from "../shared/types.ts";
 import { activities, newId, setItems, track, trackName, type SavedMap } from "./store.ts";
+import { startDrag } from "./Board.tsx";
 import { RulesBox } from "./Guard.tsx";
 import { Modal } from "./ui.tsx";
 
@@ -12,49 +14,47 @@ const GROUP: Record<GroupId, [string, string]> = {
   career: ["내 진로와 전공에 도움", "희망 진로나 트랙과 이어지는 활동"], year: ["지금 학년에 하기 좋은 활동", "이 시기에 도움이 되는 상담과 프로그램"],
   gap: ["부족한 역량 채우기", "학교가 공개한 핵심역량 점수로 비교"], english: ["영어 실력 키우기", "영어가 필요할 때만 고르세요"], easy: ["부담 없이 포인트 채우기", "진로와 직접 이어지지는 않아요"],
 };
-/** 한 학기에 할 만한 활동을 추천 이유와 함께 보여 주고 하나씩 담게 한다 */
-export function PickActivities({ map, now, onClose }: { map: SavedMap; now: string; onClose: () => void }) {
-  const [auto, setAuto] = useState(false), [sem, setSem] = useState(now), [more, setMore] = useState<GroupId[]>([]);
+/** 비교과 포인트를 얼마나 계획했고 학기마다 얼마나 더 담으면 되는지 */
+export function ActPace({ items, sem, now }: { items: Item[]; sem: string; now: string }) {
+  const v = pace(items, now), here = items.reduce((n, i) => n + (i.sem === sem ? i.points ?? 0 : 0), 0);
+  return (
+    <section className="act-pace" aria-label="비교과 포인트" aria-live="polite">
+      <p><b>{v.total}pt</b> <span>/ {rules.points}pt 계획</span></p>
+      <div className="track" aria-hidden="true"><i style={{ width: `${Math.min(100, (v.total / rules.points) * 100)}%` }} /></div>
+      <p>{semName(sem)}에 <b>{here}pt</b>를 담았어요. {v.left ? (v.per > rules.pointsPerSem ? `남은 ${v.sems}학기 동안 학기마다 ${v.per}pt가 필요한데 ${rules.pointsPerSem}pt까지만 인정돼요. 학생성공·전공설계센터에 상담해 보세요.` : `남은 ${v.sems}학기 동안 학기마다 약 ${v.per}pt면 ${rules.points}pt를 채워요.`) : "졸업에 필요한 포인트를 모두 계획했어요."}</p>
+      {here > rules.pointsPerSem && <p className="over">한 학기에 {rules.pointsPerSem}pt까지만 인정돼요. 일부를 다른 학기로 옮겨 보세요.</p>}
+    </section>
+  );
+}
+/** ‘항목 담기’의 비교과에서 그 학기에 할 만한 활동을 추천 이유별로 보여 주고 하나씩 담게 한다 */
+export function ActIdeas({ map, sem, now }: { map: SavedMap; sem: string; now: string }) {
+  const [auto, setAuto] = useState(false), [more, setMore] = useState<GroupId[]>([]);
   // 담을 때마다 목록이 움직이지 않게, 학기를 바꿀 때만 다시 고른다
-  const { groups, had } = useMemo(() => ({
-    groups: suggestActivities(activities.extras, activities.competencies, { items: map.items, sem, career: map.career, tracks: [trackName(map.track1), trackName(map.track2)].filter(Boolean) }),
-    had: map.items.filter((i) => i.kind === "extra" && i.sem === sem),
-  }), [sem, map.id, map.career]);
-  if (auto) return <FillRest map={map} now={now} onClose={onClose} onBack={() => setAuto(false)} />;
-  const sems = SEMS.slice(SEMS.indexOf(now)), v = pace(map.items, now), here = map.items.reduce((n, i) => n + (i.sem === sem ? i.points ?? 0 : 0), 0);
+  const groups = useMemo(() => suggestActivities(activities.extras, activities.competencies, { items: map.items, sem, career: map.career, tracks: [trackName(map.track1), trackName(map.track2)].filter(Boolean) }), [sem, map.id, map.career, map.track1, map.track2]);
   const mine = (a: Activity) => map.items.find((i) => i.kind === "extra" && i.sem === sem && i.title === a.name);
+  const item = (a: Activity) => ({ kind: "extra" as const, title: a.name, credits: 0, points: a.points });
   const toggle = (a: Activity) => {
     const old = mine(a);
     if (old) return setItems(map.items.filter((i) => i.id !== old.id), `비교과를 뺐어요: ${a.name}`);
-    setItems([...map.items, { id: newId(), kind: "extra", sem, title: a.name, credits: 0, points: a.points }], `${semName(sem)}에 담았어요: ${a.name}`); track("비교과 고르기");
+    setItems([...map.items, { ...item(a), id: newId(), sem }], `${semName(sem)}에 담았어요: ${a.name}`); track("비교과 고르기");
   };
-  return (
-    <Modal title="비교과 고르기" onClose={onClose} wide>
-      <div className="act-pace" aria-live="polite">
-        <p><b>{v.total}pt</b> <span>/ {rules.points}pt 계획</span></p>
-        <div className="track" aria-hidden="true"><i style={{ width: `${Math.min(100, (v.total / rules.points) * 100)}%` }} /></div>
-        <p>{v.left ? <>{semName(sem)}에는 <b>{here}pt</b>를 담았어요. 남은 {v.sems}학기 동안 학기마다 {v.per > rules.pointsPerSem ? <>{v.per}pt가 필요한데 {rules.pointsPerSem}pt까지만 인정돼요. 학생성공·전공설계센터에 상담해 보세요.</> : <>약 {v.per}pt면 {rules.points}pt를 채워요.</>}</> : <>졸업에 필요한 포인트를 모두 계획했어요.</>}</p>
-      </div>
-        <div className="chips" role="group" aria-label="학기">{sems.map((s) => <button key={s} aria-pressed={s === sem} onClick={() => { setSem(s); setMore([]); }}>{semName(s)}</button>)}</div>
-      {here > rules.pointsPerSem && <p className="note">한 학기에 {rules.pointsPerSem}pt까지만 인정돼요. 일부를 다른 학기로 옮겨 보세요.</p>}
-      {had.length > 0 && <p className="muted small">이미 담아 둔 활동: {had.map((i) => i.title).join(", ")}</p>}
-      {groups.map((g) => { const open = more.includes(g.id), list = open ? g.list : g.list.slice(0, 2); return (
-        <section key={g.id} className={"act-group g-" + g.id}><h3>{GROUP[g.id][0]}<small>{GROUP[g.id][1]}</small></h3>
-          <ul>{list.map(({ a, why }) => { const on = !!mine(a); return (
-            <li key={a.name} className={on ? "on" : ""}><div><b>{a.name}</b><p>{why.text}</p>
-              <small>{a.points}pt{a.big ? ", 선발이나 준비가 필요해요" : ""}{a.ref ? <>, <a href={activities.portal.view + a.ref} target="_blank" rel="noreferrer">학교 안내 보기</a></> : ""}<span>근거: {why.by === "학교" ? "학교 자료" : "개발팀 분류"}</span></small></div>
-              <button className={"btn" + (on ? "" : " main")} aria-pressed={on} aria-label={`${a.name} ${on ? "빼기" : "담기"}`} onClick={() => toggle(a)}>{on ? "빼기" : "담기"}</button></li>); })}</ul>
-          {g.list.length > 2 && <button className="link" onClick={() => setMore(open ? more.filter((x) => x !== g.id) : [...more, g.id])}>{open ? "접기" : `${g.list.length - 2}개 더 보기`}</button>}
-        </section>); })}
-      {!groups.length && <p className="note">이 학기에 새로 권할 활동이 없어요. 로드맵의 비교과 칸에서 +를 누르면 전체 목록을 볼 수 있어요.</p>}
-      {!groups.some((g) => g.id === "gap") && <p className="muted small">활동을 담고 다시 열면 부족한 핵심역량을 채우는 활동도 찾아 드려요.</p>}
-      <p className="muted small">포인트와 핵심역량 점수는 {activities.portal.checked}에 확인한 학교 포털의 최근 회차 값이에요. 신청 기간과 대상은 신청 전에 확인하세요.</p>
-      <div className="row between"><button className="btn" onClick={() => setAuto(true)}>나머지 학기 자동으로 채워 보기</button><button className="btn main" onClick={onClose}>다 골랐어요</button></div>
-    </Modal>
-  );
+  return <>
+    {groups.map((g) => { const open = more.includes(g.id), list = open ? g.list : g.list.slice(0, 2); return (
+      <section key={g.id} className={"act-group g-" + g.id}><h3>{GROUP[g.id][0]}</h3><p className="muted small">{GROUP[g.id][1]}</p>
+        <ul>{list.map(({ a, why }) => { const on = !!mine(a); return (
+          <li key={a.name} className={on ? "on" : ""} draggable={!on} onDragStart={(e) => startDrag(e, { add: item(a) })}><div><b>{a.name}</b><p>{why.text}</p>
+            <small>{a.points}pt{a.big ? ", 선발이나 준비가 필요해요" : ""}{a.ref ? <>, <a href={activities.portal.view + a.ref} target="_blank" rel="noreferrer">학교 안내</a></> : ""}<span>근거: {why.by === "학교" ? "학교 자료" : "개발팀 분류"}</span></small></div>
+            <button className="btn small" aria-label={`${a.name} ${on ? "빼기" : "담기"}`} onClick={() => toggle(a)}>{on ? "빼기" : "담기"}</button></li>); })}</ul>
+        {g.list.length > 2 && <button className="link" onClick={() => setMore(open ? more.filter((x) => x !== g.id) : [...more, g.id])}>{open ? "접기" : `${g.list.length - 2}개 더 보기`}</button>}
+      </section>); })}
+    <p className="muted small">포인트와 핵심역량 점수는 {activities.portal.checked}에 확인한 학교 포털의 최근 회차 값이에요. 신청 기간과 대상은 신청 전에 확인하세요.</p>
+    <button className="link act-auto" onClick={() => setAuto(true)}>남은 학기를 자동으로 채워 보기</button>
+    {/* 목록의 스타일이 창 안까지 번지지 않게 밖에 그린다 */}
+    {auto && createPortal(<FillRest map={map} now={now} onClose={() => setAuto(false)} />, document.body)}
+  </>;
 }
 /** 남은 학기를 한꺼번에 채워 보는 보조 기능. 담기 전에 활동마다 뺄 수 있다 */
-function FillRest({ map, now, onClose, onBack }: { map: SavedMap; now: string; onClose: () => void; onBack: () => void }) {
+function FillRest({ map, now, onClose }: { map: SavedMap; now: string; onClose: () => void }) {
   const [focus, setFocus] = useState<number[]>([]), [big, setBig] = useState(false), [english, setEnglish] = useState(true), [skipNow, setSkipNow] = useState(false), [perSem, setPerSem] = useState(3), [off, setOff] = useState<string[]>([]);
   const names = activities.competencies;
   const { p, items, g, on, total } = useMemo(() => {
@@ -67,8 +67,7 @@ function FillRest({ map, now, onClose, onBack }: { map: SavedMap; now: string; o
   const apply = () => { setItems(items, `비교과 ${on.length}개를 담았어요.`); track("비교과 채우기"); onClose(); };
   const toggle = (k: number) => setFocus(focus.includes(k) ? focus.filter((x) => x !== k) : [...focus, k].slice(-2));
   return (
-    <Modal title="나머지 학기 자동으로 채워 보기" onClose={onClose} wide>
-      <div><button className="link" onClick={onBack}>직접 고르기로 돌아가기</button></div>
+    <Modal title="남은 학기 비교과 자동으로 채워 보기" onClose={onClose} wide>
       <p>담아 둔 활동은 그대로 두고, 졸업에 필요한 {rules.points}pt까지 모자란 만큼을 나눠 본 초안이에요. 하고 싶지 않은 활동은 체크를 빼고 담으세요.</p>
       <details className="fill-set"><summary>채우는 기준 바꾸기</summary>
       <fieldset className="paths"><legend>키우고 싶은 역량이 있나요?</legend>
