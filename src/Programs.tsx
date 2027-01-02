@@ -1,7 +1,8 @@
 import { useMemo, useState } from "react";
-import { activities, current, ix, trackName, useStore } from "./store.ts";
+import { SEMS, semName } from "../shared/types.ts";
+import { activities, addItems, current, ix, trackName, useStore } from "./store.ts";
 
-const CATS = ["전체", "MD", "학사제도", "전공확장", "진학·실습"] as const;
+const CATS = ["전체", "MD", "전공확장", "진학"] as const;
 
 interface ProgramsProps {
   compact?: boolean;
@@ -58,13 +59,16 @@ export function Programs({ compact = false, track1, track2, career, takenCodes }
     return scored.sort((a, b) => b.score - a.score).slice(0, 6);
   }, [t1, t2, job, doneSet]);
 
+  /** 처음 만드는 중에는 아직 넣을 로드맵이 없다 */
+  const sem = SEMS[SEMS.indexOf(st.now) + 1] ?? st.now, mine = (name?: string) => active?.items.find((i) => i.title === name);
+
   return (
     <section className={compact ? "programs compact" : "programs"}>
       <div className="programs-head">
         <div>
           <h2>한성대 MD·특별과정 둘러보기</h2>
           <p className="muted small">
-            제2트랙(39학점) 외에도 9학점짜리 마이크로디그리(MD), 내가그린학기, 진로탐색학점제 같은 유연한 과정이 있어요.
+            제2트랙(39학점) 외에도 9학점짜리 마이크로디그리(MD), 21학점짜리 부전공 같은 과정으로 전공을 넓힐 수 있어요.
           </p>
         </div>
         <div className="opts wrap" role="group" aria-label="특별과정 분류">
@@ -105,6 +109,9 @@ export function Programs({ compact = false, track1, track2, career, takenCodes }
               <span className="muted small">{p.when}</span>
               {p.url && <a href={p.url} target="_blank" rel="noreferrer" className="link small">공식 안내</a>}
             </div>
+            {!compact && active && p.system && (mine(p.system)
+              ? <p className="muted small">{semName(mine(p.system)!.sem)} 스펙 쌓기에 넣었어요.</p>
+              : <div><button className="btn small" aria-label={`${p.name} ${semName(sem)}에 넣기`} onClick={() => addItems([{ kind: "system", title: p.system!, credits: 0, sem }])}>{semName(sem)}에 넣기</button></div>)}
           </article>
         ))}
       </div>

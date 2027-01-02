@@ -10,15 +10,13 @@ import { SpreadOver } from "./NextTerm.tsx";
 import { Paste } from "./Paste.tsx";
 import { PickActivities } from "./Activities.tsx";
 import { Notices, UnitSelect } from "./Weave.tsx";
+import { ABOUT, ROWS, rowOf } from "../shared/more.ts";
 import { trackNotices } from "../shared/trackrules.ts";
 import { NoteButton } from "./Notes.tsx";
 import { filled } from "../shared/note.ts";
 import { PathPick } from "./Start.tsx";
 import { Down, Menu, Modal, Plus, SemSelect, TYPE_LABEL, TrackSelect, Undo, ZONE_LABEL, go } from "./ui.tsx";
 
-export const ROWS: [Kind, string][] = [["course", "교과"], ["extra", "비교과"], ["system", "학사제도"], ["external", "교외활동"]];
-/** 칸 이름만으로 알기 어려운 것에 붙이는 설명 */
-const ABOUT: Partial<Record<Kind, string>> = { extra: "포인트를 쌓는 학교 활동", system: "현장실습, 교환학생, 휴학 등", external: "학교 밖 활동" };
 export type DragData = { id: string; kind: Kind } | { add: Omit<Item, "id" | "sem">; code?: string };
 let dragging: DragData | null = null;
 const dragKind = () => (dragging ? ("id" in dragging ? dragging.kind : dragging.add.kind) : null);
@@ -87,12 +85,12 @@ export function Board() {
               <tr key={kind} className={"r-" + kind}><th scope="row" className="rowhead">{name}{ABOUT[kind] && <small>{ABOUT[kind]}</small>}</th>
                 {SEMS.map((x) => {
                   const closed = drag?.kind === "course" && kind === "course" && !ix.isOpen(drag.code, x);
-                  return <Cell key={x} sem={x} kind={kind} mob={mob === x} state={!drag ? "" : drag.kind !== kind ? "off" : closed ? "closed" : "ready"} onDrop={() => drop(x)}>
-                    {map.items.filter((i) => i.kind === kind && i.sem === x).sort(order(s)).map((i) => <Card key={i.id} i={i} s={s} marked={mark.includes(i.id)} noted={filled(noteOf(st, i)) > 0} bad={checks.some((c) => c.level === "error" && c.items?.includes(i.id))} onOpen={() => (i.open ? open(x, "course", i) : setSel(i.id))} />)}
+                  return <Cell key={x} sem={x} kind={kind} mob={mob === x} state={!drag ? "" : rowOf(drag.kind) !== kind ? "off" : closed ? "closed" : "ready"} onDrop={() => drop(x)}>
+                    {map.items.filter((i) => rowOf(i.kind) === kind && i.sem === x).sort(order(s)).map((i) => <Card key={i.id} i={i} s={s} marked={mark.includes(i.id)} noted={filled(noteOf(st, i)) > 0} bad={checks.some((c) => c.level === "error" && c.items?.includes(i.id))} onOpen={() => (i.open ? open(x, "course", i) : setSel(i.id))} />)}
                     <button className="add" onClick={() => open(x, kind)} aria-label={`${semName(x)} ${name} 추가`}><Plus /></button>
                   </Cell>;
                 })}
-                {ri === 0 && <td rowSpan={4} className="after-col"><textarea aria-label="졸업 후 5년 계획" maxLength={3000} value={map.after} onChange={(e) => patchMap({ after: e.target.value })} placeholder={"졸업 후 5년 동안 어디에서 어떤 일을 하고 싶나요?\n\n예: 1년 차에는 데이터 분석 직무로 입사해 실무를 익히고, 3년 차에는 …"} /></td>}
+                {ri === 0 && <td rowSpan={ROWS.length} className="after-col"><textarea aria-label="졸업 후 5년 계획" maxLength={3000} value={map.after} onChange={(e) => patchMap({ after: e.target.value })} placeholder={"졸업 후 5년 동안 어디에서 어떤 일을 하고 싶나요?\n\n예: 1년 차에는 데이터 분석 직무로 입사해 실무를 익히고, 3년 차에는 …"} /></td>}
               </tr>))}
             </tbody>
           </table>
@@ -166,7 +164,7 @@ function Cell({ sem, kind, mob, state, onDrop, children }: { sem: string; kind: 
   const [over, setOver] = useState(false);
   const n = useRef(0);
   // 화면이 다시 그려지기 전에 빠르게 놓아도 받을 수 있게, 그려진 상태가 아니라 끌고 있는 항목을 직접 본다
-  const ok = () => dragKind() === kind;
+  const ok = () => { const k = dragKind(); return !!k && rowOf(k) === kind; };
   return <td data-sem={sem} className={`cell ${state} ${mob ? "mob" : ""} ${over && (state === "ready" || state === "closed") ? "over" : ""}`}
     onDragEnter={() => { n.current++; setOver(true); }} onDragLeave={() => { if (--n.current <= 0) { n.current = 0; setOver(false); } }}
     onDragOver={(e) => { if (ok()) e.preventDefault(); }} onDrop={(e) => { e.preventDefault(); n.current = 0; setOver(false); if (ok()) onDrop(); }}><div className="cell-in">{children}</div></td>;
@@ -224,7 +222,7 @@ function Detail({ i, s, map, onClose }: { i: Item; s: Summary; map: SavedMap; on
 function SystemInfo({ i }: { i: Item }) {
   const x = systemOf(i.title);
   if (!x) return null;
-  return <div className="sys-info"><p>{x.good}</p><p className="muted small">{x.note}</p>
+  return <div className="sys-info"><p>{x.good}</p><p className="muted small">{x.note}{x.url && <> · <a href={x.url} target="_blank" rel="noreferrer">학교 안내</a></>}</p>
     {x.credits && <><label className="inline">받을 학점 <CreditSelect name={i.title} range={x.credits} value={i.credits} onChange={(n) => setCredits(i, n)} /></label>
       <p className="muted small">정하면 졸업 학점에 더해요. 실제로 인정되는 학점과 전공인지 자유선택인지는 담당 부서에 확인하세요.</p></>}</div>;
 }
@@ -244,7 +242,7 @@ function Redraft({ map, now, onClose }: { map: SavedMap; now: string; onClose: (
     setItems(d.items, plan ? "남은 과목을 다시 골랐어요." : "남은 학기에 과목을 채웠어요."); track("초안 만들기"); onClose(); };
   return (
     <Modal title={plan ? "남은 과목 다시 고르기" : "남은 과목 채우기"} onClose={onClose}>
-      <p>{pairName(map)}에 맞춰 {plan ? `아직 안 들은 과목 ${plan}개를 새로 골라요. 직접 담은 과목도 바뀌어요.` : "졸업까지 들을 과목을 골라요."} 이수한 과목과 비교과·학사제도·교외활동은 그대로예요. 바로 되돌릴 수 있어요.</p>
+      <p>{pairName(map)}에 맞춰 {plan ? `아직 안 들은 과목 ${plan}개를 새로 골라요. 직접 담은 과목도 바뀌어요.` : "졸업까지 들을 과목을 골라요."} 이수한 과목과 비교과·스펙 쌓기는 그대로예요. 바로 되돌릴 수 있어요.</p>
       <label className="field">어느 학기부터 채울까요?<SemSelect label="시작 학기" value={from} onChange={setFrom} /></label>
       <PathPick id={map.track1} value={p1} onChange={setP1} /><PathPick id={map.track2} value={p2} onChange={setP2} />
       <div className="row"><button className="btn main" disabled={!map.track1} onClick={run}>{plan ? "다시 고르기" : "채우기"}</button></div>

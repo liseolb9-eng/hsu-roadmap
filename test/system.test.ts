@@ -5,7 +5,8 @@ import { draft } from "../shared/draft.ts";
 import { optimize } from "../shared/optimize.ts";
 import { Index, rules, spareSlots, summarize } from "../shared/plan.ts";
 import { guard, verify } from "../shared/verify.ts";
-import type { Item } from "../shared/types.ts";
+import { ROWS, rowOf, schoolActs } from "../shared/more.ts";
+import { SEMS, type Item } from "../shared/types.ts";
 
 const read = (p: string) => JSON.parse(readFileSync(new URL(p, import.meta.url), "utf8"));
 const cat = read("../data/catalog.json"), ix = new Index(cat), act = read("../data/activities.json");
@@ -15,11 +16,32 @@ const sys = (credits: number, sem = "3-2", more: Partial<Item> = {}): Item => ({
 const total = (items: Item[]) => { const t = summarize(ix, plan(items)).total; return t.done + t.plan; };
 
 test("학사제도마다 이로운 점과 묶음이 있고, 학점 범위는 한 학기 상한 안이다", () => {
-  const groups = new Set(act.systemGroups.map((g: { id: string }) => g.id));
+  const groups = new Set(["act", "major", "time"]);
   for (const x of act.systems) {
     assert.ok(groups.has(x.group) && x.good && x.note, x.name);
-    if (x.credits) assert.ok(x.group === "credit" && x.credits[0] > 0 && x.credits[0] <= x.credits[1] && x.credits[1] <= rules.creditsPerSem, x.name);
+    if (x.credits) assert.ok(x.group === "act" && x.credits[0] > 0 && x.credits[0] <= x.credits[1] && x.credits[1] <= rules.creditsPerSem, x.name);
   }
+});
+
+test("스펙 쌓기에는 해 보는 활동만 나오고, 학년마다 먼저 볼 것이 두세 개다", () => {
+  const acts = act.systems.filter((x: { group: string }) => x.group === "act").map((x: { name: string }) => x.name).sort();
+  for (const sem of SEMS) {
+    const { first, rest } = schoolActs(act.systems, sem);
+    assert.ok(first.length >= 2 && first.length <= 3, `${sem} ${first.length}`);
+    assert.deepEqual([...first, ...rest].map((x) => x.name).sort(), acts, "빠지거나 겹치는 활동이 없다");
+    if (sem < "3-1") assert.ok(!first.some((x) => x.note.includes("3~4학년 권장")), sem);
+  }
+});
+
+test("학사제도와 교외활동은 한 칸에 보이고, 모든 종류가 보일 칸이 있다", () => {
+  assert.equal(rowOf("system"), rowOf("external"));
+  for (const k of ["course", "extra", "system", "external"] as const) assert.ok(ROWS.some(([r]) => r === rowOf(k)), k);
+});
+
+test("내 트랙에서 넣는 전공 제도는 모두 실제 목록에 있는 이름이다", () => {
+  const major = new Set(act.systems.filter((x: { group: string }) => x.group === "major").map((x: { name: string }) => x.name));
+  const used = new Set(act.programs.map((p: { system?: string }) => p.system).filter(Boolean));
+  assert.deepEqual([...used].sort(), [...major].sort());
 });
 
 test("학점을 정한 학사제도만 그 학기와 졸업 학점에 더한다", () => {

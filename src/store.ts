@@ -1,4 +1,5 @@
 import { useSyncExternalStore } from "react";
+import type { System } from "../shared/more.ts";
 import catalogJson from "../data/catalog.json";
 import activitiesJson from "../data/activities.json";
 import jobsJson from "../data/jobs.json" with { type: "json" };
@@ -10,14 +11,13 @@ import type { Tags } from "../shared/recommend.ts";
 import type { Activity } from "../shared/activity.ts";
 import type { Letter } from "../shared/advisor.ts";
 import type { Job } from "../shared/guess.ts";
-import { SEMS, type Catalog, type Item, type Roadmap } from "../shared/types.ts";
+import { SEMS, semName, type Catalog, type Item, type Roadmap } from "../shared/types.ts";
 
 export const ix = new Index(catalogJson as unknown as Catalog);
 export const jobs = jobsJson.jobs as Job[];
 export const tags = interestsJson as unknown as Tags;
-export interface SpecialProgram { id: string; category: string; name: string; badge: string; when: string; summary: string; example?: string; url?: string }
-export interface System { name: string; group: string; /** 학생에게 이로운 점 */ good: string; note: string; /** 한 학기에 받을 수 있는 학점의 범위 */ credits?: [number, number] }
-export const activities = activitiesJson as { source: string; portal: { url: string; checked: string; view: string }; competencies: string[]; extras: Activity[]; systemGroups: { id: string; name: string; good: string }[]; systems: System[]; external: string[]; programs?: SpecialProgram[] };
+export interface SpecialProgram { id: string; /** 로드맵에 넣을 때 쓰는 제도 이름 */ system?: string; category: string; name: string; badge: string; when: string; summary: string; example?: string; url?: string }
+export const activities = activitiesJson as unknown as { source: string; portal: { url: string; checked: string; view: string }; competencies: string[]; extras: Activity[]; systems: System[]; external: string[]; programs?: SpecialProgram[] };
 export const trackName = (id: string) => ix.tracks.get(id)?.name ?? "";
 export const pairName = (r: { track1: string; track2: string }) => [trackName(r.track1), trackName(r.track2)].filter(Boolean).join(" + ") || "트랙 미정";
 
@@ -198,7 +198,7 @@ export const addItems = (items: Omit<Item, "id">[], replace?: string) => {
   if (!v) return;
   const add = items.map((i) => ({ ...i, id: newId() })), one = add.length === 1 && add[0].kind === "system" ? add[0] : undefined;
   const r = one ? withCredits(v.items, one, one.credits) : { items: v.items.filter((i) => i.id !== replace), said: "" };
-  setItems([...r.items, ...add], (add.length === 1 ? `${add[0].title} 담았어요.` : `${add.length}개를 담았어요.`) + r.said);
+  setItems([...r.items, ...add], (one ? `${semName(one.sem)}에 넣었어요: ${one.title}` : add.length === 1 ? `${add[0].title} 담았어요.` : `${add.length}개를 담았어요.`) + r.said);
 };
 export function setNow(now: string) { if (!SEMS.includes(now)) return; dirty.me = true; set({ now }); schedule(); }
 export function setCur(cur: string) { try { localStorage.setItem(CUR, cur); } catch { /* 무시 */ } set({ cur }); }

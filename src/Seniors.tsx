@@ -3,6 +3,7 @@ import { createPortal } from "react-dom";
 import data from "../data/seniors.json";
 import exampleData from "../data/examples.json";
 import { exampleFor, ideasFor, nearSeniors, openSlot, semOf, type Example, type Near, type Senior, type Step } from "../shared/senior.ts";
+import { rowName } from "../shared/more.ts";
 import { SEMS, semName, type Item, type Kind } from "../shared/types.ts";
 import { activities, current, ix, jobs, newId, setItems, systemOf, track, trackName, useStore } from "./store.ts";
 import { Empty, Modal, SemSelect, TrackSelect } from "./ui.tsx";
@@ -66,7 +67,6 @@ const put = (items: Item[], it: { title?: string; code?: string }, sem: string, 
 };
 const hasIt = (items: Item[], it: { title?: string; code?: string }, sem: string) => items.some((i) => (it.code ? i.code === it.code : i.title === it.title && i.sem === sem));
 
-const ROW: [Kind, string][] = [["course", "교양"], ["extra", "비교과"], ["system", "학사제도"], ["external", "교외활동"]];
 type Peeked = { senior: Near } | { example: Example };
 
 /** ‘항목 담기’ 맨 위에서 이 학기에 선배가 한 일을 권한다. 권할 것이 없으면 아무것도 보이지 않는다 */
@@ -108,7 +108,7 @@ function PeekModal({ peek, items, now, at, onClose }: { peek: Peeked; items: Ite
       <p className="note">개발팀이 만든 예시예요. 실제 선배의 기록이 아니에요. 과목과 활동 이름은 학교 자료에 있는 것만 썼어요.</p>
       <ol className="ex-sems">{SEMS.map((sem) => <li key={sem}><h3>{semName(sem)}</h3><ul>{e.items.filter((x) => x.sem === sem).map((x) => {
         const it = toItem(x);
-        return <li key={it.title}><small>{ROW.find(([k]) => k === x.kind)![1]}</small><span>{it.title}</span>{hasIt(items, x, sem) ? <small>담음</small> : sem >= now && <button className="link" aria-label={`${it.title} ${semName(sem)}에 담기`} onClick={() => put(items, x, sem)}>담기</button>}</li>;
+        return <li key={it.title}><small>{x.kind === "course" ? "교양" : rowName(x.kind)}</small><span>{it.title}</span>{hasIt(items, x, sem) ? <small>담음</small> : sem >= now && <button className="link" aria-label={`${it.title} ${semName(sem)}에 담기`} onClick={() => put(items, x, sem)}>담기</button>}</li>;
       })}</ul></li>)}</ol>
     </Modal>);
 }

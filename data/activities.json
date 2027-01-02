@@ -78,18 +78,13 @@
   {"name": "ESG 탄소중립 서포터즈", "area": "공통", "points": 50, "terms": [1, 2], "comp": [0, 15, 10, 10, 0, 15], "ref": 14015, "big": true},
   {"name": "언론사 활동", "area": "공통", "points": 100, "terms": [1, 2], "comp": [40, 30, 10, 20, 0, 0], "ref": 14019, "big": true, "about": ["기자", "방송", "언론", "콘텐츠", "PD"]}
  ],
- "systemGroups": [
-  {"id": "credit", "name": "수업 말고 학점 받기", "good": "실습이나 교류를 하면서 졸업 학점도 채워요."},
-  {"id": "major", "name": "전공 강점 만들기", "good": "트랙 두 개에 내세울 분야를 하나 더해요."},
-  {"id": "time", "name": "쉬거나 일정 바꾸기", "good": "시간이 더 필요하거나 계획이 맞지 않을 때 써요."}
- ],
  "systems": [
-  {"name": "IPP 장기현장실습", "group": "credit", "good": "회사에서 실습하며 직무 경험과 학점을 함께 얻어요.", "note": "한 학기 3~15학점, 졸업까지 최대 24학점 · 3~4학년 권장", "credits": [3, 15]},
-  {"name": "내가그린학기 · 산학협력", "group": "credit", "good": "국내외 현장실습이나 산학협력 교육으로 학점을 받아요.", "note": "한 학기 3~15학점, 졸업까지 최대 24학점", "credits": [3, 15]},
-  {"name": "진로탐색학점제", "group": "credit", "good": "해 보고 싶은 일을 스스로 계획해서 해 보고 학점을 받아요. 진로를 아직 못 정했을 때도 좋아요.", "note": "한 학기 3~9학점, 졸업까지 최대 18학점", "credits": [3, 9]},
-  {"name": "교환학생", "group": "credit", "good": "해외 대학에서 공부하며 외국어와 해외 경험을 쌓아요.", "note": "한 학기 2~18학점, 졸업까지 최대 36학점", "credits": [2, 18]},
-  {"name": "내가그린학기 · 글로벌리더", "group": "credit", "good": "어학연수나 디즈니 인턴십 같은 해외 경험으로 학점을 받아요.", "note": "한 학기 2~18학점, 졸업까지 최대 36학점", "credits": [2, 18]},
-  {"name": "내가그린학기 · 창업실습", "group": "credit", "good": "창업동아리나 창업기업에서 실습하고 학점을 받아요.", "note": "한 학기 3~6학점, 졸업까지 최대 18학점", "credits": [3, 6]},
+  {"name": "IPP 장기현장실습", "group": "act", "good": "회사에서 실습하며 직무 경험과 학점을 함께 얻어요.", "note": "한 학기 3~15학점, 졸업까지 최대 24학점 · 3~4학년 권장", "credits": [3, 15], "years": [3, 4], "url": "https://coop.hansung.ac.kr"},
+  {"name": "내가그린학기 · 산학협력", "group": "act", "good": "국내외 현장실습이나 산학협력 교육으로 학점을 받아요.", "note": "한 학기 3~15학점, 졸업까지 최대 24학점", "credits": [3, 15], "years": [4]},
+  {"name": "진로탐색학점제", "group": "act", "good": "해 보고 싶은 일을 스스로 계획해서 해 보고 학점을 받아요. 진로를 아직 못 정했을 때도 좋아요.", "note": "한 학기 3~9학점, 졸업까지 최대 18학점", "credits": [3, 9], "years": [1, 2]},
+  {"name": "교환학생", "group": "act", "good": "해외 대학에서 공부하며 외국어와 해외 경험을 쌓아요.", "note": "한 학기 2~18학점, 졸업까지 최대 36학점", "credits": [2, 18], "years": [2, 3]},
+  {"name": "내가그린학기 · 글로벌리더", "group": "act", "good": "어학연수나 디즈니 인턴십 같은 해외 경험으로 학점을 받아요.", "note": "한 학기 2~18학점, 졸업까지 최대 36학점", "credits": [2, 18], "years": [1, 2]},
+  {"name": "내가그린학기 · 창업실습", "group": "act", "good": "창업동아리나 창업기업에서 실습하고 학점을 받아요.", "note": "한 학기 3~6학점, 졸업까지 최대 18학점", "credits": [3, 6], "years": [3, 4]},
   {"name": "마이크로디그리 (전공 안에서 9학점)", "group": "major", "good": "전공 과목 9학점을 한 분야로 모아 듣고 인증서를 받아요.", "note": "듣는 학점이 늘지 않고, 따로 신청하지 않아요."},
   {"name": "마이크로디그리 (추가 9학점)", "group": "major", "good": "전공이 아닌 분야의 직무 역량을 9학점으로 더해요.", "note": "12~1월에 신청해 1년 안에 마쳐요."},
   {"name": "부전공 (21학점)", "group": "major", "good": "트랙 두 개에 다른 전공을 하나 더 배워요.", "note": "21학점을 더 들어 졸업이 늦어질 수 있어요."},
@@ -100,14 +95,11 @@
  ],
  "external": ["자격증 준비", "어학 시험", "공모전", "인턴십", "대외활동", "봉사활동", "개인 프로젝트", "포트폴리오 정리", "아르바이트", "자기소개서 작성", "스터디"],
  "programs": [
-  {"id": "md-fuse", "category": "MD", "name": "마이크로디그리(MD) · 융합형", "badge": "전공 내 9학점", "when": "별도 사전 신청 없음", "summary": "트랙 간 협력을 위한 소단위 융합 교육과정이에요. 지정 교과목 9학점 이상을 이수하면 인증서를 받아요.", "example": "예: Big Data MD, Dual Editor MD (학기별 개설 공지 확인)", "url": "https://www.hansung.ac.kr/hansung/6218/subview.do"},
-  {"id": "md-field", "category": "MD", "name": "마이크로디그리(MD) · 현장연계형", "badge": "전공 내 9학점", "when": "별도 사전 신청 없음", "summary": "전공선택과 프리인턴십·기업연계 캡스톤디자인·서비스러닝 등을 묶어 실무 역량을 인증받아요.", "example": "트랙 + 산업 현장 연결", "url": "https://www.hansung.ac.kr/hansung/6218/subview.do"},
+  {"id": "md-fuse", "system": "마이크로디그리 (전공 안에서 9학점)", "category": "MD", "name": "마이크로디그리(MD) · 융합형", "badge": "전공 내 9학점", "when": "별도 사전 신청 없음", "summary": "트랙 간 협력을 위한 소단위 융합 교육과정이에요. 지정 교과목 9학점 이상을 이수하면 인증서를 받아요.", "example": "예: Big Data MD, Dual Editor MD (학기별 개설 공지 확인)", "url": "https://www.hansung.ac.kr/hansung/6218/subview.do"},
+  {"id": "md-field", "system": "마이크로디그리 (전공 안에서 9학점)", "category": "MD", "name": "마이크로디그리(MD) · 현장연계형", "badge": "전공 내 9학점", "when": "별도 사전 신청 없음", "summary": "전공선택과 프리인턴십·기업연계 캡스톤디자인·서비스러닝 등을 묶어 실무 역량을 인증받아요.", "example": "트랙 + 산업 현장 연결", "url": "https://www.hansung.ac.kr/hansung/6218/subview.do"},
   {"id": "md-joint", "category": "MD", "name": "마이크로디그리(MD) · 대학공동형", "badge": "9~12학점", "when": "학기별 공지 확인", "summary": "타 대학 또는 외부 협력 기관과 공동으로 운영하는 특화 교육과정이에요.", "example": "외부 협력·공유대학 과정", "url": "https://www.hansung.ac.kr/hansung/6218/subview.do"},
-  {"id": "md-deep", "category": "MD", "name": "마이크로디그리(MD) · 현장심화형", "badge": "추가 9학점", "when": "매년 12~1월 신청 (1년 과정)", "summary": "전공 트랙 외에 신산업·직무 심화 과정을 별도로 신청해 1년 안에 마치는 과정이에요. 비전공자 직무 역량 보완에도 좋아요.", "example": "예: AI전문과정 MD, SAP 비즈니스 아카데미 MD", "url": "https://www.hansung.ac.kr/bbs/cncschool/1871/226489/artclView.do"},
-  {"id": "green", "category": "학사제도", "name": "내가그린학기", "badge": "최대 18~36학점", "when": "글로벌·산학·창업", "summary": "글로벌리더, 산학협력, 창업실습 등 학생이 직접 설계해 학점을 받는 학기제예요.", "example": "장기 프로젝트·창업·해외 활동과 연계"},
-  {"id": "explore-credit", "category": "학사제도", "name": "진로탐색학점제", "badge": "자기주도 설계", "when": "학기별 공지 확인", "summary": "진로·연구·창작·자격 준비 같은 자기주도 활동을 계획·수행하고 학점으로 인정받는 제도예요.", "example": "연구·포트폴리오·진로 실험"},
-  {"id": "minor", "category": "전공확장", "name": "부전공", "badge": "21학점", "when": "재학 중 신청", "summary": "제2트랙(39학점)보다 적은 21학점으로 다른 트랙·학과의 핵심 과목을 익힐 수 있어요.", "example": "가벼운 융합 이수 대안", "url": "https://www.hansung.ac.kr/hansung/6218/subview.do"},
-  {"id": "bsms", "category": "진학·실습", "name": "학석사 연계과정", "badge": "7+3 / 8+3학기", "when": "조기·정규 선택", "summary": "학부 재학 중 대학원 과목을 미리 듣고 석사 학위를 단축 취득할 수 있는 연구 진로 과정이에요.", "example": "대학원 진학 준비생 추천"},
-  {"id": "ipp", "category": "진학·실습", "name": "IPP 장기현장실습 · 교환학생", "badge": "현장·글로벌", "when": "3~4학년 권장", "summary": "장기 기업 현장실습(IPP)이나 해외 교환학생으로 실무·글로벌 경험을 학점과 함께 채울 수 있어요.", "example": "취업 전 실무 경력 연결", "url": "https://coop.hansung.ac.kr"}
+  {"id": "md-deep", "system": "마이크로디그리 (추가 9학점)", "category": "MD", "name": "마이크로디그리(MD) · 현장심화형", "badge": "추가 9학점", "when": "매년 12~1월 신청 (1년 과정)", "summary": "전공 트랙 외에 신산업·직무 심화 과정을 별도로 신청해 1년 안에 마치는 과정이에요. 비전공자 직무 역량 보완에도 좋아요.", "example": "예: AI전문과정 MD, SAP 비즈니스 아카데미 MD", "url": "https://www.hansung.ac.kr/bbs/cncschool/1871/226489/artclView.do"},
+  {"id": "minor", "system": "부전공 (21학점)", "category": "전공확장", "name": "부전공", "badge": "21학점", "when": "재학 중 신청", "summary": "제2트랙(39학점)보다 적은 21학점으로 다른 트랙·학과의 핵심 과목을 익힐 수 있어요.", "example": "가벼운 융합 이수 대안", "url": "https://www.hansung.ac.kr/hansung/6218/subview.do"},
+  {"id": "bsms", "system": "학석사 연계과정", "category": "진학", "name": "학석사 연계과정", "badge": "7+3 / 8+3학기", "when": "조기·정규 선택", "summary": "학부 재학 중 대학원 과목을 미리 듣고 석사 학위를 단축 취득할 수 있는 연구 진로 과정이에요.", "example": "대학원 진학 준비생 추천"}
  ]
 }

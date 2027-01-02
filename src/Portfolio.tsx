@@ -7,7 +7,7 @@ import {
 import { LIMIT, safeLink } from "../shared/note.ts";
 import { SEMS, semName } from "../shared/types.ts";
 import { ix, pairName, patchMap, toast, track, useStore, view } from "./store.ts";
-import { ROWS } from "./Board.tsx";
+import { ABOUT, ROWS, rowOf } from "../shared/more.ts";
 import { Consult } from "./Consult.tsx";
 import { Interview } from "./Notes.tsx";
 import { Empty, go, useRoute } from "./ui.tsx";
@@ -261,7 +261,7 @@ function CvSheet({ map, name, mail, link, gpa, s, skills, list }: P & { mail: st
 
       {acts.length > 0 && (
         <section className="cv-sec job-acts">
-          <h3>비교과 · 교외활동 · 학사제도</h3>
+          <h3>비교과 · 대외활동</h3>
           <ul>{acts.map((i) => <li key={i.id}><span>{semName(i.sem)}</span>{i.title}{i.points ? ` (${i.points}pt)` : ""}</li>)}</ul>
         </section>
       )}
@@ -336,10 +336,10 @@ export function Plan(p: P & { now: string }) {
         <tbody>
           {ROWS.map(([k, n]) => (
             <tr key={k}>
-              <th>{n}</th>
+              <th>{k === "external" ? ABOUT[k] : n}</th>
               {SEMS.map((x) => (
                 <td key={x}>
-                  {map.items.filter((i) => i.kind === k && i.sem === x).map((i) => (
+                  {map.items.filter((i) => rowOf(i.kind) === k && i.sem === x).map((i) => (
                     <p key={i.id} className={i.done ? "d" : ""}>
                       {i.done ? "✓ " : ""}{i.title}
                       {gpa && i.grade ? ` ${i.grade}` : i.points ? ` ${i.points}pt` : i.kind === "system" && i.credits ? ` ${i.credits}학점` : ""}
