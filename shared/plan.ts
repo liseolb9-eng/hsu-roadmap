@@ -126,10 +126,14 @@ export function summarize(ix: Index, r: Pick<Roadmap, "track1" | "track2" | "ite
   }
   // 두 트랙에 모두 있는 과목은 한쪽에만 센다. 필수인 쪽을 먼저, 아니면 더 모자란 쪽에 넣는다
   const rank = (t: CourseType) => (t === "전선" ? 0 : 1);
-  both.sort((x, y) => Math.abs(rank(y.a.type) - rank(y.b.type)) - Math.abs(rank(x.a.type) - rank(x.b.type)));
+  // 양쪽 모두 필수인 과목은 필수 학점이 더 모자란 쪽에 넣는다. 전공선택보다 먼저 정해야 나머지로 균형을 맞출 수 있다
+  const turn = (x: { a: Offer; b: Offer }) => (rank(x.a.type) !== rank(x.b.type) ? 0 : rank(x.a.type) ? 1 : 2);
+  const lack = (z: Zone, t: CourseType) => { const p = zones[z].parts[t]; return p ? p.need - p.done - p.plan : 0; };
+  both.sort((x, y) => turn(x) - turn(y));
   for (const { i, a, b } of both) {
     const left = (z: Zone) => zones[z].need - zones[z].done - zones[z].plan;
-    let first = rank(a.type) !== rank(b.type) ? rank(a.type) > rank(b.type) : left("t1") >= left("t2");
+    const gap = rank(a.type) && rank(b.type) ? Math.max(0, lack("t1", a.type)) - Math.max(0, lack("t2", b.type)) : 0;
+    let first = rank(a.type) !== rank(b.type) ? rank(a.type) > rank(b.type) : gap ? gap > 0 : left("t1") >= left("t2");
     if (left(first ? "t1" : "t2") <= 0 && left(first ? "t2" : "t1") > 0) first = !first;
     put(i, first ? "t1" : "t2", first ? a.type : b.type);
   }

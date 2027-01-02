@@ -555,7 +555,7 @@ function TakenStep({ a, setA, head, onNext, onSkip }: { a: Answers; setA: (next:
   const [q, setQ] = useState("");
   const [showPaste, setShowPaste] = useState(false);
   const [pasteText, setPasteText] = useState("");
-  const [missed, setMissed] = useState<string[]>([]);
+  const [missed, setMissed] = useState<string[]>([]), [old, setOld] = useState(false);
   const allCourses = useMemo(() => Object.entries(ix.catalog.courses).map(([code, c]) => ({ code, name: c.name, credits: c.credits })), []);
   const hits = useMemo(() => {
     const t = q.trim().toLowerCase();
@@ -574,6 +574,7 @@ function TakenStep({ a, setA, head, onNext, onSkip }: { a: Answers; setA: (next:
   const applyPasteText = (src: string) => {
     const res = parsePaste(ix, src, [a.t1, a.t2].filter(Boolean), "1-1");
     setMissed(res.missed);
+    setOld(res.oldGeneral);
     // 학교 과목표에 없는 옛 과목은 코드가 없어 이름으로 구분한다
     const valid = res.rows.map((r) => ({ ...r, code: r.code ?? OLD + r.title }));
     if (!valid.length) { toast("과목을 찾지 못했어요. ‘성적조회(누적)’ 화면이 맞는지 확인해 주세요."); return; }
@@ -652,6 +653,7 @@ function TakenStep({ a, setA, head, onNext, onSkip }: { a: Answers; setA: (next:
         </div>
       </div>
       <div className="taken-block cohort-box">
+        {old && !a.skipGeneralReq && <p className="note" role="status">성적표에 예전 교양필수가 있어요. 입학한 해의 교양필수를 다 들었다면 아래 <b>교양필수</b> 칸을 체크하세요. 새 교양필수를 또 담지 않아요.</p>}
         <span className="flabel">복학생·이전 학번(2023학번 이전) 안내</span>
         <p className="muted small">입학년도 이후 1학년 교양필수·전공기초 과목이 바뀌어 이미 들었는데도 다시 추천될 수 있어요. 해당하는 항목을 체크하면 자동 배치에서 빼 드려요.</p>
         <label className="pick">

@@ -6,7 +6,7 @@ import { pagesToText, type Word } from "../shared/layout.ts";
 import { safeDraft } from "../shared/safe.ts";
 import type { Item } from "../shared/types.ts";
 import { cleanItems } from "../server/validate.ts";
-import { parsePaste } from "../shared/paste.ts";
+import { mergePaste, parsePaste } from "../shared/paste.ts";
 
 const ix = new Index(JSON.parse(readFileSync(new URL("../data/catalog.json", import.meta.url), "utf8")));
 
@@ -88,4 +88,16 @@ test("성적표의 취득학점과 읽은 학점이 다르면 알린다", () => 
   const text = (n: number) => `신청학점\t취득학점\t평점총계\n9\t${n}\t20\n2025학년도 1학기\n전필\t머신러닝\t3\tF\n전필\t인공지능 수학\t3\tC+\n2025학년도 2학기\n전필\t머신러닝\t3\tA0`;
   assert.deepEqual(parsePaste(ix, text(6), []).missed, [], "F와 재수강은 한 번만 센다");
   assert.match(parsePaste(ix, text(9), []).missed[0], /9학점인데 읽은 과목은 6학점/);
+});
+
+test("계획에 있던 과목에 성적표를 올리면 학점과 이름은 성적표를 따른다", () => {
+  // 2학점이던 옛 교양필수가 3학점인 새 과목 자리에 들어가도 2학점으로 남아야 한다
+  const { rows, oldGeneral } = parsePaste(ix, "2021학년도 1학기\n교필\t사고와 표현(읽기와 쓰기)\t2\tC+\n교필\t문제해결을 위한 코딩 첫 걸음\t2\tB0\n전필\t머신러닝\t3\tA0", ["T46"]);
+  assert.equal(oldGeneral, true);
+  const plan = safeDraft(ix, { track1: "T46", track2: "", career: "", now: "1-1" }).items;
+  let n = 0;
+  const done = mergePaste(plan, rows, () => `n${n++}`).filter((i) => i.done);
+  assert.deepEqual(done.map((i) => [i.title, i.credits, i.grade]).sort(), [["머신러닝", 3, "A0"], ["문제해결을 위한 코딩 첫 걸음", 2, "B0"], ["사고와 표현(읽기와 쓰기)", 2, "C+"]]);
+  assert.equal(new Set(done.map((i) => i.id)).size, 3);
+  assert.equal(parsePaste(ix, "2025학년도 1학기\n전필\t머신러닝\t3\tA0", []).oldGeneral, false);
 });

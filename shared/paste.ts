@@ -76,7 +76,7 @@ function parsePlainLine(line: string): { category: string; title: string; credit
 }
 
 /** 종합정보시스템 성적 화면의 글(PDF에서 꺼냈거나 복사해 붙인 것)에서 과목을 찾는다. 서버로 보내지 않고 브라우저 안에서만 처리한다 */
-export function parsePaste(ix: Index, text: string, tracks: string[], startSem = "1-1"): { rows: PasteRow[]; missed: string[] } {
+export function parsePaste(ix: Index, text: string, tracks: string[], startSem = "1-1"): { rows: PasteRow[]; missed: string[]; /** 이름이 바뀐 옛 교양필수가 들어 있다 */ oldGeneral: boolean } {
   const mine = new Set(tracks.flatMap((t) => ix.tracks.get(t)?.courses.map((c) => c.code) ?? []));
   const byName = new Map<string, string[]>();
   for (const [code, c] of Object.entries(ix.catalog.courses)) byName.set(norm(c.name), [...(byName.get(norm(c.name)) ?? []), code]);
@@ -195,5 +195,16 @@ export function parsePaste(ix: Index, text: string, tracks: string[], startSem =
   const last = new Map([...rows].sort((a, b) => SEMS.indexOf(a.sem) - SEMS.indexOf(b.sem)).map((r) => [r.code ?? r.title, r]));
   const sum = [...last.values()].reduce((n, r) => n + (r.grade === "F" ? 0 : r.credits), 0);
   if (official !== undefined && rows.length && sum !== official) missed.push(`성적표의 취득학점은 ${official}학점인데 읽은 과목은 ${sum}학점이에요. 빠지거나 잘못 읽은 과목이 있는지 확인해 주세요.`);
-  return { rows, missed };
+  return { rows, missed, oldGeneral: rows.some((r) => renamed.has(norm(r.title)) && r.grade !== "F") };
+}
+
+/** 읽은 과목을 로드맵에 넣는다. 계획에 있던 과목이면 그 자리를 쓰되, 과목 이름과 학점은 성적표에 적힌 대로 바꾼다 */
+export function mergePaste(items: Item[], rows: PasteRow[], newId: () => string): Item[] {
+  let out = [...items];
+  for (const r of rows) {
+    const same = out.find((i) => (r.code ? i.code === r.code : !i.code && !i.open && i.title === r.title) && (!i.done || i.sem === r.sem));
+    const next: Item = { ...(same ?? { id: newId(), kind: "course", ...(r.code ? { code: r.code } : {}), ...(r.zone ? { zone: r.zone } : {}), ...(r.major ? { major: r.major } : {}), ...(r.area ? { area: r.area } : {}) }), title: r.title, credits: r.credits, sem: r.sem, done: true, grade: r.grade as Item["grade"] };
+    out = same ? out.map((i) => (i.id === same.id ? next : i)) : [...out, next];
+  }
+  return out;
 }
