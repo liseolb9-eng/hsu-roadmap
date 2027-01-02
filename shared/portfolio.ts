@@ -56,7 +56,7 @@ export function skillIdeas(ix: Index, r: Pick<Roadmap, "track1" | "track2" | "it
 export const parseSkills = (v?: string): Skill[] => (v ?? "").split("\n").map((l) => { const [name = "", proof = ""] = l.split("\t"); return { name, proof }; }).filter((x) => x.name || x.proof).slice(0, MAX_SKILLS);
 export const saveSkills = (l: Skill[]) => l.map((x) => `${x.name.replace(/[\t\n]/g, " ").slice(0, SKILL.name)}\t${x.proof.replace(/[\t\n]/g, " ").slice(0, SKILL.proof)}`).join("\n");
 
-/** 대표 경험에 쓴 활동을 뺀, 마친 비교과·교외활동·학사제도 */
+/** 대표 경험에 쓴 활동을 뺀, 마친 비교과·대외활동 */
 export function otherActs(items: Item[], used: Case[]): Item[] {
   const keys = new Set(used.map((c) => c.note.key));
   return items.filter((i) => i.done && i.kind !== "course" && !keys.has(noteKey(i))).sort((a, b) => SEMS.indexOf(b.sem) - SEMS.indexOf(a.sem));
@@ -113,7 +113,7 @@ export function toCvMarkdown(
 
   const acts = otherActs(map.items, list);
   if (acts.length) {
-    lines.push("## 비교과 · 교외활동 · 학사제도");
+    lines.push("## 비교과 · 대외활동");
     for (const a of acts) lines.push(`- ${semName(a.sem)} | ${a.title}${a.points ? ` (${a.points}pt)` : ""}`);
     lines.push("");
   }
