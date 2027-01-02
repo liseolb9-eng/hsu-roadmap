@@ -25,6 +25,16 @@ export function openDb(path: string) {
     CREATE TABLE IF NOT EXISTS notes(
       user_id TEXT NOT NULL REFERENCES users(id) ON DELETE CASCADE, key TEXT NOT NULL, data TEXT NOT NULL,
       version INTEGER NOT NULL DEFAULT 1, updated INTEGER NOT NULL, PRIMARY KEY(user_id, key)) WITHOUT ROWID;
+    CREATE TABLE IF NOT EXISTS advisors(
+      id TEXT PRIMARY KEY, name TEXT NOT NULL, unit TEXT NOT NULL, code_hash TEXT NOT NULL UNIQUE,
+      active INTEGER NOT NULL DEFAULT 1, demo INTEGER NOT NULL DEFAULT 0, created INTEGER NOT NULL);
+    CREATE TABLE IF NOT EXISTS advisor_sessions(token_hash TEXT PRIMARY KEY, advisor_id TEXT NOT NULL REFERENCES advisors(id) ON DELETE CASCADE, created INTEGER NOT NULL);
+    CREATE TABLE IF NOT EXISTS letters(
+      id TEXT PRIMARY KEY, user_id TEXT NOT NULL REFERENCES users(id) ON DELETE CASCADE, advisor_id TEXT NOT NULL REFERENCES advisors(id) ON DELETE CASCADE,
+      name TEXT NOT NULL, title TEXT NOT NULL, data TEXT NOT NULL, sent INTEGER NOT NULL, opened INTEGER NOT NULL DEFAULT 0,
+      reply TEXT NOT NULL DEFAULT '', replied INTEGER NOT NULL DEFAULT 0, seen INTEGER NOT NULL DEFAULT 0);
+    CREATE INDEX IF NOT EXISTS letters_user ON letters(user_id);
+    CREATE INDEX IF NOT EXISTS letters_advisor ON letters(advisor_id);
     CREATE TABLE IF NOT EXISTS events(day TEXT NOT NULL, name TEXT NOT NULL, count INTEGER NOT NULL, PRIMARY KEY(day, name));
   `);
   const cache = new Map<string, ReturnType<DatabaseSync["prepare"]>>();

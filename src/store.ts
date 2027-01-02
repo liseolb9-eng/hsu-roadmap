@@ -8,6 +8,7 @@ import { newId } from "../shared/draft.ts";
 import { emptyNote, mergeNote, noteKey, type Note } from "../shared/note.ts";
 import type { Tags } from "../shared/recommend.ts";
 import type { Activity } from "../shared/activity.ts";
+import type { Letter } from "../shared/advisor.ts";
 import type { Job } from "../shared/guess.ts";
 import { SEMS, type Catalog, type Item, type Roadmap } from "../shared/types.ts";
 
@@ -24,9 +25,9 @@ export interface SavedMap extends Roadmap { version: number; rep: boolean; publi
 export interface SavedNote extends Note { version: number }
 interface Me { tag: string; now: string; record: Item[]; version: number; roadmaps: SavedMap[] }
 export type SaveState = "saved" | "saving" | "offline";
-interface State { tag: string; notes: SavedNote[]; phase: "loading" | "new" | "ready" | "down"; now: string; record: Item[]; version: number; maps: SavedMap[]; cur: string; save: SaveState; code: string | null; toast: { text: string; undo?: boolean } | null }
+interface State { letters: Letter[]; tag: string; notes: SavedNote[]; phase: "loading" | "new" | "ready" | "down"; now: string; record: Item[]; version: number; maps: SavedMap[]; cur: string; save: SaveState; code: string | null; toast: { text: string; undo?: boolean } | null }
 
-let state: State = { tag: "", notes: [], phase: "loading", now: "1-1", record: [], version: 0, maps: [], cur: "", save: "saved", code: null, toast: null };
+let state: State = { tag: "", letters: [], notes: [], phase: "loading", now: "1-1", record: [], version: 0, maps: [], cur: "", save: "saved", code: null, toast: null };
 const subs = new Set<() => void>();
 const set = (p: Partial<State>) => { state = { ...state, ...p }; subs.forEach((f) => f()); };
 export const useStore = () => useSyncExternalStore((f) => { subs.add(f); return () => subs.delete(f); }, () => state);
@@ -104,6 +105,7 @@ function accept(me: Me, extra: Partial<State> = {}) {
   try { cur ||= localStorage.getItem(CUR) ?? ""; } catch { /* 무시 */ }
   if (!me.roadmaps.some((m) => m.id === cur)) cur = me.roadmaps[0]?.id ?? "";
   history.length = 0;
+  if (me.tag !== state.tag) set({ letters: [] });
   set({ phase: "ready", tag: me.tag, now: me.now, record: me.record, version: me.version, maps: me.roadmaps, cur, save: "saved", ...extra });
 }
 export async function load() {
@@ -137,10 +139,16 @@ export async function resume(code: string) {
   const { notes } = await api<{ notes: SavedNote[] }>("GET", "/notes");
   accept(me, { cur: me.roadmaps[0]?.id ?? "", notes });
 }
+/** 교수에게 보낸 로드맵과 피드백. 못 불러와도 다른 기능은 그대로 쓴다 */
+export async function loadLetters() {
+  const tag = state.tag;
+  try { const { list } = await api<{ list: Letter[] }>("GET", "/letters"); if (tag === state.tag && state.phase === "ready") set({ letters: list }); } catch { /* 다음에 다시 불러온다 */ }
+}
+export function seeLetter(id: string) { set({ letters: state.letters.map((l) => (l.id === id ? { ...l, seen: true } : l)) }); void api("POST", `/letters/${id}/seen`).catch(() => {}); }
 export async function newCode() { const { code } = await api<{ code: string }>("POST", "/me/code"); set({ code }); }
 export const hideCode = () => set({ code: null });
-export async function signOut() { await flush(); await api("POST", "/session/end"); localStorage.removeItem(CUR); set({ phase: "new", maps: [], record: [], notes: [], cur: "" }); }
-export async function removeAccount() { await api("DELETE", "/me"); localStorage.removeItem(CUR); localStorage.removeItem(PENDING); set({ phase: "new", maps: [], record: [], notes: [], cur: "" }); }
+export async function signOut() { await flush(); await api("POST", "/session/end"); localStorage.removeItem(CUR); set({ phase: "new", maps: [], record: [], notes: [], letters: [], tag: "", cur: "" }); }
+export async function removeAccount() { await api("DELETE", "/me"); localStorage.removeItem(CUR); localStorage.removeItem(PENDING); set({ phase: "new", maps: [], record: [], notes: [], letters: [], tag: "", cur: "" }); }
 
 /* ---------- 로드맵 보기와 고치기 ---------- */
 // 이수한 항목은 사실이라 모든 로드맵이 함께 쓴다. 계획 항목만 로드맵마다 따로 저장한다

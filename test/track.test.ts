@@ -1,11 +1,11 @@
 import { test } from "node:test";
 import assert from "node:assert/strict";
 import { readFileSync } from "node:fs";
-import { Index } from "../shared/plan.ts";
+import { Index, isDept } from "../shared/plan.ts";
 import { allocate, leftOf, type Side } from "../shared/allocate.ts";
 import { openDoors } from "../shared/doors.ts";
 import { bridge, pitch } from "../shared/bridge.ts";
-import { canFirst, changeNotices, sameBasic, trackNotices, trackRules, units } from "../shared/trackrules.ts";
+import { canFirst, changeNotices, sameBasic, trackNotices, trackRules, trackStage, units } from "../shared/trackrules.ts";
 import { guardAllocation, verify } from "../shared/verify.ts";
 import type { Item } from "../shared/types.ts";
 
@@ -105,4 +105,12 @@ test("다리: 겹치는 과목과 문장은 실제 자료에서만 나온다", (
   for (const [a, c] of pairs) for (const j of bridge(ix, a.id, c.id)!.jobs) assert.ok(j.a.includes(j.word) && j.b.includes(j.word));
   const s = pitch(ix, { track1: MO, track2: PU, career: "공공 앱 개발자", items: [it("CTE0001", 1), it("CTS0019", 2)] });
   assert.ok(s.includes("컴퓨터프로그래밍") && s.includes("AI시대의 공공행정") && s.includes("공공 앱 개발자") && s.length <= 500);
+});
+
+test("트랙 메뉴는 정하기 전에는 찾기, 정한 뒤에는 내 트랙, 변경 기간이 지나면 묻지 않는다", () => {
+  const dept = ix.catalog.tracks.find((t) => isDept(t))!.id, pair = { track1: "T19", track2: "T21" };
+  assert.equal(trackStage(ix, "3-1", null), "find");
+  assert.deepEqual(["1-2", "2-1", "4-1", "4-2"].map((s) => trackStage(ix, s, pair)), ["find", "keep", "keep", "locked"]);
+  assert.equal(trackStage(ix, "2-1", { track1: "T19", track2: "" }), "find", "제2트랙을 안 정했으면 아직 찾는 중");
+  assert.equal(trackStage(ix, "2-1", { track1: dept, track2: "" }), "keep", "학과는 혼자서 심화전공이 된다");
 });

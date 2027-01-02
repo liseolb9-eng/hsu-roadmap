@@ -187,12 +187,10 @@ table.plain{border-collapse:collapse;width:100%}.plain th,.plain td{text-align:l
 @media (prefers-reduced-motion:reduce){*{transition:none!important;scroll-behavior:auto!important}}
 @media print{.top,.foot,.no-print,.toast{display:none!important}.page{padding:0;max-width:none;display:block}.sheet-wrap{background:none;padding:0;margin:0;overflow:visible}.sheet{min-width:0!important}.sheet{box-shadow:none;padding:0!important;width:auto!important}*{print-color-adjust:exact;-webkit-print-color-adjust:exact}.sheet-grid tr,.line li,.story-cols section{break-inside:avoid}}
 .rules{display:grid;gap:8px}.rules h3{font-size:15px;margin-top:6px}.rules h3.bad{color:var(--bad)}.rules h3.good{color:#0f6b52}.rules ul{display:grid;gap:0}.rules li{display:grid;grid-template-columns:minmax(150px,210px) 1fr;gap:2px 16px;padding:9px 0;border-top:1px solid var(--line2)}.rules li b{font-weight:600}.rules li a{grid-column:2;font-size:13px;justify-self:start}
-.rules-box,.moves{width:100%}.rules-box>summary,.moves>summary{cursor:pointer;font-weight:600;min-height:36px;padding:6px 0}.rules-box>summary{color:#0f6b52}.moves ul{display:grid;gap:4px;max-height:240px;overflow:auto}.moves li{display:flex;justify-content:space-between;gap:12px;padding:5px 0;border-bottom:1px solid var(--line2)}.moves span{white-space:nowrap;color:var(--ink2);font-variant-numeric:tabular-nums}
-.pick.goal{align-items:flex-start;padding:5px 0}.pick.goal input{margin-top:4px}.pick.goal small{display:block;color:var(--ink2);font-size:13px}
-.caps{display:grid;grid-template-columns:repeat(auto-fill,minmax(140px,1fr));gap:9px 12px;margin:4px 0}.caps label{display:grid;gap:4px;font-size:13px;color:var(--ink2)}
+.rules-box{width:100%}.rules-box>summary{cursor:pointer;font-weight:600;min-height:36px;padding:6px 0}.rules-box>summary{color:#0f6b52}
 .opt-out{display:grid;gap:10px;min-width:0}.scroll{overflow-x:auto}.opt th,.opt td{font-variant-numeric:tabular-nums;padding:8px 6px;text-align:center}.opt tr>:first-child{text-align:left;padding-left:0;white-space:nowrap}.opt .diff{font-weight:750;background:var(--gens)}
 .firm{font-size:13px;font-weight:600;margin-top:5px}.firm span{font-weight:400;color:var(--ink2);margin-left:8px}.firm.hi{color:#0f6b52}.firm.mid{color:var(--ink)}.firm.lo{color:var(--ink2)}
-@media screen and (max-width:760px){.rules li{grid-template-columns:1fr}.rules li a{grid-column:1}.caps{grid-template-columns:1fr 1fr}}
+@media screen and (max-width:760px){.rules li{grid-template-columns:1fr}.rules li a{grid-column:1}}
 @media screen and (max-width:480px){.map-head .tools{display:grid;grid-template-columns:1fr 1fr}.map-head .tools .btn{width:100%;justify-content:center;text-align:center}.code{font-size:19px;letter-spacing:.02em;padding:15px 6px;white-space:nowrap}}
 @media screen and (max-width:480px){.opt th,.opt td{padding:8px 2px;font-size:14px}}
 
@@ -444,3 +442,21 @@ input.ask-input[aria-label]{min-height:64px;font-size:19px;padding:14px 20px;bac
 .act-group ul{display:grid;grid-template-columns:repeat(auto-fit,minmax(300px,1fr));gap:10px;width:100%}.act-group li{display:flex;justify-content:space-between;align-items:center;gap:14px;border:1px solid var(--line);border-radius:12px;padding:13px 16px}.act-group li.on{border-color:var(--t1);background:var(--t1s)}.act-group li>div{min-width:0}.act-group li b{font-size:16px}.act-group li p{font-size:14px;line-height:1.45}.act-group li small{color:var(--ink2);font-size:13px}.act-group li small span{display:block}.act-group li .btn{flex:none}
 .fill-set summary{cursor:pointer;font-weight:600;font-size:14px;padding:6px 0}.fill-set[open]{display:grid;gap:12px}
 .fill-sems li{grid-template-columns:auto 1fr auto!important;align-items:center}.fill-sems li .pick{min-height:0}.fill-sems li small{grid-column:2/-1!important}.fill-sems li.off b,.fill-sems li.off span,.fill-sems li.off small{opacity:.5;text-decoration:line-through}
+/* 다음 학기 준비: 상황을 묻고, 옮길 과목을 말로 보여 준다 */
+.next-term{background:var(--soft);border-radius:18px;padding:20px 22px;display:grid;gap:14px}
+.next-head{display:flex;justify-content:space-between;align-items:start;gap:10px 16px;flex-wrap:wrap}.next-head h2{font-size:20px}.next-head p{color:var(--ink2);margin-top:2px}
+.next-opts{grid-template-columns:repeat(3,1fr)}.next-opts .opt{display:grid;gap:2px;align-content:center}.next-opts .opt small{font-weight:400;font-size:13px;color:var(--ink2)}.next-opts .opt[aria-pressed=true] small{color:#d6e4ff}
+.next-term .note{background:#fff}.next-more{display:grid;gap:9px}.next-more h3,.moves-out h3{font-size:16px}
+.moves-out{display:grid;gap:12px;background:#fff;border-radius:14px;padding:16px 18px}.modal .moves-out{background:none;padding:0}
+.moves-out>ul{list-style:none;padding:0;margin:0}.moves-out>ul li{display:flex;justify-content:space-between;gap:2px 14px;flex-wrap:wrap;padding:8px 0;border-top:1px solid var(--line)}.moves-out li small{font-weight:400;color:var(--ink2);margin-left:7px}.moves-out>ul li span{color:var(--ink2)}
+@media screen and (max-width:640px){.next-opts{grid-template-columns:1fr}.next-term{padding:17px 16px}}
+/* 내 트랙과, 필요한 때에만 나오는 질문 */
+.next-opts.two-opts{grid-template-columns:repeat(2,1fr)}a.opt{text-decoration:none;color:inherit}.my-tracks{list-style:none;padding:0;margin:8px 0 0;display:grid;gap:4px}.my-tracks li{display:flex;gap:2px 12px;flex-wrap:wrap}.my-tracks span{color:var(--ink2)}
+.ask-box{display:grid;gap:10px;background:var(--soft);border-radius:14px;padding:16px 18px;word-break:keep-all}
+@media screen and (max-width:640px){.next-opts.two-opts{grid-template-columns:1fr}}
+/* 교수님께 보내기와 교수님 화면 */
+.consult{display:grid;gap:14px;margin-bottom:18px}.consult-fields{display:grid;grid-template-columns:1fr 1fr 1fr;gap:12px}.consult .field>*,.advisor .field>*{width:100%}
+.replies{display:grid;gap:10px}.replies ul{list-style:none;padding:0;margin:0;display:grid;gap:10px}.replies li{border:1px solid var(--line);border-radius:14px;padding:15px 18px;display:grid;gap:6px;justify-items:start}.reply-top{display:flex;flex-wrap:wrap;gap:3px 10px;align-items:center}.reply-top .tag{margin:0}.reply-text{font-size:16px;line-height:1.65;overflow-wrap:anywhere}
+.new-dot{display:inline-block;width:7px;height:7px;border-radius:50%;background:var(--bad);margin-left:5px;vertical-align:super}.new-dot span{position:absolute;width:1px;height:1px;overflow:hidden;clip-path:inset(50%)}
+.advisor{display:grid;gap:16px;grid-template-columns:minmax(0,1fr)}.inbox{list-style:none;padding:0;margin:0;display:grid;gap:10px}.inbox button{width:100%;text-align:left;display:grid;gap:3px;border:1px solid var(--line);border-radius:14px;padding:15px 18px;background:#fff;color:inherit;font:inherit;cursor:pointer}.inbox button:hover{border-color:var(--ink)}.inbox small{color:var(--ink2)}
+@media screen and (max-width:640px){.consult-fields{grid-template-columns:1fr}}

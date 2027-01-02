@@ -257,7 +257,7 @@ export function Start() {
           <Options value={a.t2} not={a.t1} firstTrackId={a.t1} list={list2} firm={firm} onPick={(id) => pickTrack("t2", id)} />
           <details className="md-hint">
             <summary>제2트랙과 별도로 9학점 MD(마이크로디그리)를 추가로 들을 수 있어요</summary>
-            <p className="muted small">한성대 안내 기준 MD는 제2트랙을 대신하지 않고, 융합전공Ⅰ(39+39=78학점)에 9학점을 더하는(총 87학점) 소단위 과정이에요. 초안 화면과 ‘트랙 찾기 → MD·특별과정’에서 자세히 볼 수 있어요.</p>
+            <p className="muted small">한성대 안내 기준 MD는 제2트랙을 대신하지 않고, 융합전공Ⅰ(39+39=78학점)에 9학점을 더하는(총 87학점) 소단위 과정이에요. 초안 화면과 트랙 메뉴의 ‘MD·특별과정’에서 자세히 볼 수 있어요.</p>
           </details>
         </>,
         <button className="btn quiet big" onClick={() => pick({ t2: "", p2: "" })}>{dept ? "나중에 정할게요" : "아직 못 정했어요"}</button>); }
@@ -800,7 +800,7 @@ function Result({ a, setA, steps, open, head }: { a: Answers; setA: (next: Answe
         <Mini items={items} />
       </div>}
       <SeniorPeek track1={t1} track2={t2} career={fullCareer} now={now} />
-      {/* 현장실습·캡스톤처럼 고학년에 쓰는 내용이라 1·2학년 결과에는 넣지 않는다. 트랙 찾기의 MD·특별과정에서는 누구나 볼 수 있다 */}
+      {/* 현장실습·캡스톤처럼 고학년에 쓰는 내용이라 1·2학년 결과에는 넣지 않는다. 트랙 메뉴의 MD·특별과정에서는 누구나 볼 수 있다 */}
       {now >= "3-1" && <Programs compact track1={t1} track2={t2} career={fullCareer} takenCodes={takenCodes} />}
     </section>
   );

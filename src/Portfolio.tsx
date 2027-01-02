@@ -8,6 +8,7 @@ import { LIMIT, safeLink } from "../shared/note.ts";
 import { SEMS, semName } from "../shared/types.ts";
 import { ix, pairName, patchMap, toast, track, useStore, view } from "./store.ts";
 import { ROWS } from "./Board.tsx";
+import { Consult } from "./Consult.tsx";
 import { Interview } from "./Notes.tsx";
 import { Empty, go, useRoute } from "./ui.tsx";
 
@@ -20,7 +21,7 @@ const FORMS = [
 ] as const;
 type FormId = (typeof FORMS)[number][0];
 
-/** 출력 문서 머리글용 이름·연락처는 서버로 보내지 않고 이 기기에만 둔다 */
+/** 출력 문서 머리글용 이름·연락처는 이 기기에만 둔다. 이름은 학생이 교수님께 보내기를 누를 때만 함께 보낸다 */
 function useLocal(key: string) {
   const [v, set] = useState(() => localStorage.getItem(key) ?? "");
   return [v, (x: string) => { set(x); localStorage.setItem(key, x); }] as const;
@@ -139,6 +140,7 @@ function Papers({ form, tabs }: { form: "cv" | "job" | "plan"; tabs: ReactNode }
           <label className="pick"><input type="checkbox" checked={gpa} onChange={(e) => setGpa(e.target.checked)} />{form === "plan" ? "성적 넣기" : "평점 넣기"}</label>
         </div>
 
+        {form === "plan" && <Consult map={map} name={name} setName={setName} gpa={gpa} setAsk={(v) => goal("ask", v)} />}
         {form === "job" && all.length > 0 && (
           <div className="port-pick">
             <span className="muted small">대표로 강조할 과제·프로젝트 ({picked.length}/{MAX_CASES}개 선택 · 클릭해서 포함/제외)</span>
@@ -161,14 +163,14 @@ function Papers({ form, tabs }: { form: "cv" | "job" | "plan"; tabs: ReactNode }
           </div>
         )}
 
-        <details className="port-meta">
+        {form !== "plan" && <details className="port-meta">
           <summary>출력 문서에 이름·연락처 넣기 (선택 · 이 기기에만 저장)</summary>
           <div className="port-meta-fields">
             <label className="inline">이름 <input value={name} maxLength={20} placeholder="홍길동" onChange={(e) => setName(e.target.value)} /></label>
-            {form !== "plan" && <label className="inline">이메일 <input value={mail} maxLength={80} inputMode="email" placeholder="me@hansung.ac.kr" onChange={(e) => setMail(e.target.value)} /></label>}
-            {form !== "plan" && <label className="inline">링크 <input value={link} maxLength={LIMIT.link} inputMode="url" placeholder="GitHub · 블로그 주소" onChange={(e) => setLink(e.target.value)} /></label>}
+            <label className="inline">이메일 <input value={mail} maxLength={80} inputMode="email" placeholder="me@hansung.ac.kr" onChange={(e) => setMail(e.target.value)} /></label>
+            <label className="inline">링크 <input value={link} maxLength={LIMIT.link} inputMode="url" placeholder="GitHub · 블로그 주소" onChange={(e) => setLink(e.target.value)} /></label>
           </div>
-        </details>
+        </details>}
       </div>
 
       <style>{`@media print{@page{size:A4 ${form === "plan" ? "landscape" : "portrait"};margin:${form === "plan" ? 9 : 14}mm}}`}</style>
@@ -323,7 +325,7 @@ function CaseSheet({ c }: { c: Case }) {
   );
 }
 
-function Plan(p: P & { now: string }) {
+export function Plan(p: P & { now: string }) {
   const { map, gpa, s, now } = p;
   const todo = check(ix, map, now, s).filter((c) => c.level !== "info" || c.text.includes("비교과")).slice(0, 5);
   return (

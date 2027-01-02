@@ -30,6 +30,15 @@ export function trackNotices(ix: Index, d: { unit?: string; track1: string; trac
   if (sameBasic(d.track1, d.track2)) add("basic", "info", "두 트랙의 전공기초가 같은 과목이에요. 전공기초가 3학점과 0학점으로 나와도 정상이고, 전공 합계 78학점은 그대로 채워야 해요.", "cse");
   return out;
 }
+/**
+ * 트랙 메뉴를 학생 상황에 맞춘다.
+ * find: 1학년이거나 조합을 다 정하지 않음, keep: 정했고 아직 바꿀 수 있음(3~7학기), locked: 변경 신청 기간이 지남
+ */
+export function trackStage(ix: Index, now: string, r: { track1: string; track2: string } | null | undefined): "find" | "keep" | "locked" {
+  const n = SEMS.indexOf(now) + 1;
+  if (!r?.track1 || (!r.track2 && !isDept(ix.tracks.get(r.track1))) || n < 3) return "find";
+  return n > 7 ? "locked" : "keep";
+}
 /** 이미 고른 트랙을 바꿀 때의 절차 */
 export function changeNotices(ix: Index, d: { unit?: string; now: string; from: [string, string]; to: [string, string] }): Notice[] {
   const out: Notice[] = [], n = SEMS.indexOf(d.now) + 1;

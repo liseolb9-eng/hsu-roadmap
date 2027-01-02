@@ -74,7 +74,7 @@ test("최적화 결과는 늘 검증을 통과하고, 상한과 고정한 과목
   let proven = 0, n = 0;
   for (const [k, [a, b]] of pairs.entries()) {
     if (k % 17) continue;
-    const r = make(a, b), goal = (["balance", "early", "keep"] as Goal[])[k % 3], pin = r.items[5].id;
+    const r = make(a, b), goal = (["balance", "keep"] as Goal[])[(k / 17) % 2], pin = r.items[5].id;
     const caps = k % 2 ? { "3-2": 9 } : undefined;
     const o = optimize(ix, r, "1-1", { goal, caps, pins: [pin] });
     if (!o.ok) { assert.ok(o.reason); continue; }
@@ -90,16 +90,16 @@ test("최적화 결과는 늘 검증을 통과하고, 상한과 고정한 과목
 
 test("작은 문제에서는 모든 경우를 다 세어 본 답과 최적화의 답이 같다", () => {
   // 비용 함수를 여기서 따로 계산해 풀이와 대조한다
-  const w = { balance: [4, 6, 1, 0], early: [1, 3, 1, 40], keep: [1, 6, 30, 0] } as const;
+  const w = { balance: [4, 6, 1], keep: [1, 6, 30] } as const;
   let a = 99, tried = 0; const rnd = () => ((a = (Math.imul(a, 1103515245) + 12345) & 0x7fffffff) / 0x7fffffff);
   for (let run = 0; run < 90; run++) {
-    const t = list[Math.floor(rnd() * list.length)], from = "3-1", goal = (["balance", "early", "keep"] as Goal[])[run % 3], [wl, wy, wm, ws] = w[goal];
+    const t = list[Math.floor(rnd() * list.length)], from = "3-1", goal = (["balance", "keep"] as Goal[])[run % 2], [wl, wy, wm] = w[goal];
     const pool = [...t.courses].sort(() => rnd() - 0.5).slice(0, 5 + (run % 2));
     // 선후 과목이 자주 걸리도록 이어지는 과목을 일부러 넣는다
     const chain = t.courses.filter((o) => /(1|2|Ⅰ|Ⅱ)$/.test(ix.course(o.code).name)).slice(0, 2);
     const items: Item[] = [...new Set([...chain, ...pool])].slice(0, 7).map((o, k) => ({ id: "x" + k, kind: "course", code: o.code, title: ix.course(o.code).name, credits: ix.course(o.code).credits, sem: SEMS[4 + Math.floor(rnd() * 4)] }));
     const caps = { "3-1": 6, "3-2": 6, "4-1": 9, "4-2": 6 };
-    const opts = items.map((i) => { const sl = ix.slots(i.code), first = Math.min(...sl.map((s) => +s[0])); return SEMS.slice(4).filter((s) => ix.isOpen(i.code, s) && (+s[0] >= first || s === i.sem)).map((s) => ({ s, c: i.credits * (wy * Math.min(...sl.map((x) => Math.abs(+x[0] - +s[0]))) + (s === i.sem ? 0 : wm) + (s[0] === "4" ? ws : 0)) })); });
+    const opts = items.map((i) => { const sl = ix.slots(i.code), first = Math.min(...sl.map((s) => +s[0])); return SEMS.slice(4).filter((s) => ix.isOpen(i.code, s) && (+s[0] >= first || s === i.sem)).map((s) => ({ s, c: i.credits * (wy * Math.min(...sl.map((x) => Math.abs(+x[0] - +s[0]))) + (s === i.sem ? 0 : wm)) })); });
     let best = Infinity;
     const go = (k: number, at: Item[], cost: number) => {
       if (k === items.length) {

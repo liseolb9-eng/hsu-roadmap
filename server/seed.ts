@@ -6,6 +6,7 @@ import { join } from "node:path";
 import { Index } from "../shared/plan.ts";
 import { draft } from "../shared/draft.ts";
 import { SEMS } from "../shared/types.ts";
+import { homes } from "../shared/advisor.ts";
 import { codeHash, newCode } from "./app.ts";
 import { openDb } from "./db.ts";
 
@@ -13,6 +14,7 @@ const root = join(import.meta.dirname, "..");
 const db = openDb(process.env.DB_PATH ?? join(root, "storage/app.db"));
 const ix = new Index(JSON.parse(readFileSync(join(root, "data/catalog.json"), "utf8")));
 db.run("DELETE FROM users WHERE demo=1");
+db.run("DELETE FROM advisors WHERE demo=1");
 if (!process.argv.includes("--clear")) {
   let x = 20270104;
   const rnd = () => ((x = (x * 1103515245 + 12345) & 0x7fffffff) / 0x7fffffff);
@@ -41,6 +43,13 @@ if (!process.argv.includes("--clear")) {
       if (k % 2) { const [p, q] = n % 3 ? ["빅데이터트랙", "UX/UI디자인트랙"] : ["기업경영트랙", "영상·애니메이션디자인트랙"]; db.run("INSERT INTO roadmaps(id,user_id,title,career,track1,track2,demo,created,updated) VALUES(?,?,?,?,?,?,1,?,?)", "demo" + randomUUID().slice(0, 8), uid, "다른 조합", career, T(p).id, T(q).id, t, t); }
       n++;
     }
+  });
+  // 학부·학과마다 지어낸 교수 한 명. 실제 교수 명단은 관리자가 올린다
+  console.log("예시 교수 코드 (교수님 화면: /#/advisor)");
+  homes.forEach((h, i) => {
+    const code = newCode(), name = `${"가나다라마바사아자차카타파하"[i % 14]}예시`;
+    db.run("INSERT INTO advisors(id,name,unit,code_hash,demo,created) VALUES(?,?,?,?,1,?)", randomUUID(), name, h.id, codeHash(code), Date.now());
+    console.log(`  ${code}  ${h.name} ${name} 교수`);
   });
   console.log(`시연용 이용자 ${n}명을 넣었습니다. 지우려면 npm run seed:demo -- --clear`);
 } else console.log("시연 데이터를 지웠습니다.");
