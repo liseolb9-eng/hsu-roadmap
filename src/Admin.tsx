@@ -66,7 +66,7 @@ function Manage() {
   const load = () => api<{ list: CardData[] }>("GET", `/admin/roadmaps?q=${encodeURIComponent(q)}`).then((d) => setList(d.list), (e) => setMsg(e.message));
   useEffect(() => { void load(); }, [q]);
   const act = (id: string, b: object) => void api("POST", `/admin/roadmaps/${id}`, b).then(load, (e) => setMsg(e.message));
-  return <section><h2>공개 로드맵 관리</h2><p className="muted small">추천이나 우수로 표시하면 둘러보기 맨 위에 나와요. 부적절한 내용은 공개를 끌 수 있어요.</p><input type="search" aria-label="공개 로드맵 검색" placeholder="제목이나 진로로 찾기" value={q} onChange={(e) => setQ(e.target.value)} />{msg && <p className="err">{msg}</p>}
+  return <section><h2>공개 로드맵 관리</h2><p className="muted small">추천이나 우수로 표시하면 로드맵 광장 맨 위에 나와요. 부적절한 내용은 공개를 끌 수 있어요.</p><input type="search" aria-label="공개 로드맵 검색" placeholder="제목이나 진로로 찾기" value={q} onChange={(e) => setQ(e.target.value)} />{msg && <p className="err">{msg}</p>}
     <div className="scroll"><table className="plain"><thead><tr><th>제목</th><th>진로</th><th>트랙</th><th>가져감</th><th>표시</th><th /></tr></thead><tbody>{list.map((r) => <tr key={r.id}><td><a href={`#/explore/${r.id}`}>{r.title}</a>{r.demo && <span className="tag line">시연</span>}</td><td>{r.career}</td><td>{pairName(r)}</td><td>{r.imports}</td><td><select aria-label={`${r.title} 표시`} value={r.badge} onChange={(e) => act(r.id, { badge: e.target.value })}><option value="">없음</option><option>졸업생</option><option>추천</option><option>우수</option></select></td><td><button className="link" onClick={() => act(r.id, { hide: true })}>공개 끄기</button></td></tr>)}</tbody></table></div></section>;
 }
 const SAMPLE = "제목,희망진로,제1트랙,제2트랙\n데이터 분석가 추천 로드맵,데이터 분석가,빅데이터트랙,산업공학트랙\n학기,구분,이름,포인트\n1-1,교과,컴퓨터프로그래밍,\n2-1,교과,자료구조,\n2-2,비교과,진로멘토링,30\n3-2,스펙 쌓기,인턴십,\n,졸업 후,1년 차에 데이터 분석 직무로 입사";

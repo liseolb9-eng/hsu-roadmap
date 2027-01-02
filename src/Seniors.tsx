@@ -12,7 +12,7 @@ const examples = exampleData.list as Example[];
 const list = data.list as Senior[], FIELDS = [...new Set(list.map((s) => s.field))], logs = list.filter((s) => s.log).length;
 
 export const ExploreTabs = ({ at }: { at: "maps" | "seniors" }) => (
-  <nav className="subtabs" aria-label="둘러보기"><a href="#/explore" aria-current={at === "maps" ? "page" : undefined}>로드맵</a><a href="#/explore/seniors" aria-current={at === "seniors" ? "page" : undefined}>선배가 걸어온 길</a></nav>
+  <nav className="subtabs" aria-label="로드맵 광장"><a href="#/explore" aria-current={at === "maps" ? "page" : undefined}>공개 로드맵</a><a href="#/explore/seniors" aria-current={at === "seniors" ? "page" : undefined}>선배가 걸어온 길</a></nav>
 );
 
 export function Seniors() {
@@ -48,7 +48,7 @@ export function SeniorPeek({ track1, track2, career, now }: { track1: string; tr
     <section className="senior-peek">
       <h2>비슷한 길을 간 선배는 이렇게 준비했어요</h2>
       <ul className="seniors">{near.slice(0, 2).map((x) => <SeniorCard key={x.s.id} x={x} items={null} now={now} sem={now} />)}</ul>
-      <p className="muted small">시작한 뒤 <a href="#/explore/seniors">둘러보기의 ‘선배가 걸어온 길’</a>에서 {near.length > 2 ? `${near.length - 2}명을 더 보고, ` : ""}활동을 내 로드맵에 담을 수 있어요.</p>
+      <p className="muted small">시작한 뒤 <a href="#/explore/seniors">로드맵 광장의 ‘선배가 걸어온 길’</a>에서 {near.length > 2 ? `${near.length - 2}명을 더 보고, ` : ""}활동을 내 로드맵에 담을 수 있어요.</p>
     </section>
   );
 }

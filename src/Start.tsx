@@ -88,7 +88,7 @@ function clearAfter(cur: Answers, steps: Step[], target: Step): Answers {
 }
 
 /** 한 화면에 하나씩 묻고, 마지막에 답을 모아 4년 계획 초안을 보여 준다 */
-export function Start() {
+export function Start({ onLogin }: { onLogin?: () => void } = {}) {
   const s = useStore();
   const [path, q] = useRoute();
   const [first] = useState(!s.maps.length);
@@ -166,7 +166,7 @@ export function Start() {
   );
   const screen = () => {
     switch (step) {
-      case "hello": return <Hello head={head} onStart={() => next()} />;
+      case "hello": return <Hello head={head} studentId={s.studentId} onLogin={onLogin} onStart={() => next()} />;
       case "likes": return <LikesStep a={a} setA={setA} head={head} onNext={() => next()} onSkip={() => { const b = { ...a, likes: [], career: "" }; setA(b); next(b); }} />;
       case "career": return <CareerStep key={a.likes.join()} likes={a.likes} career={a.career} head={head} onPick={(career) => { setA({ ...a, career }); open("done"); }} />;
       case "now": return ask("지금 몇 학기예요?", "방학이라면 다음에 다닐 학기를 골라 주세요. 학년에 맞춰 질문 순서를 자동으로 바꿔 드려요.",
@@ -315,20 +315,24 @@ export function Start() {
   );
 }
 
-function Hello({ head, onStart }: { head: Ref<HTMLHeadingElement>; onStart: () => void }) {
-  const [t1, t2] = ["빅데이터트랙", "UX/UI디자인트랙"].map((n) => ix.catalog.tracks.find((t) => t.name === n)!.id);
-  const items = useMemo(() => safeDraft(ix, { track1: t1, track2: t2, career: "", now: "1-1", path1: "", path2: "", keep: [] }).items.filter((i) => i.kind === "course" && !i.open), []);
+function Hello({ head, studentId, onLogin, onStart }: { head: Ref<HTMLHeadingElement>; studentId?: string | null; onLogin?: () => void; onStart: () => void }) {
   return (
     <section className="ask hello">
       <div className="hello-hero"><div className="hello-in"><div className="hello-say">
       <h1 ref={head} tabIndex={-1}><span>몇 가지만 답하면</span><span>4년 계획이 나와요<i className="period" /></span></h1>
-      <p className="lead">한성대 교육과정에서 실제로 열리는 학기에 맞춰 졸업까지 들을 과목을 놓아 드려요.</p>
-      <div className="ask-foot"><button className="btn main big" onClick={onStart}>시작하기</button></div>
-      <p className="muted small">이름과 학번을 받지 않아요. 로그인 없이 바로 시작하고, 나중에 이어하기 코드로 다시 열 수 있어요.</p>
+      <p className="lead">{studentId ? `학번 ${studentId}님, 한성대 교육과정에 맞춘 첫 진로 로드맵을 만들어 보세요.` : "한성대 교육과정에서 실제로 열리는 학기에 맞춰 졸업까지 들을 과목을 놓아 드려요."}</p>
+      <div className="ask-foot">
+        {!studentId && onLogin ? (
+          <>
+            <button className="btn main big" onClick={onLogin}>학번으로 로그인</button>
+            <button className="btn big" onClick={onStart}>바로 로드맵 만들기</button>
+          </>
+        ) : (
+          <button className="btn main big" onClick={onStart}>로드맵 만들기 시작</button>
+        )}
+      </div>
+      <p className="muted small">학번과 비밀번호로 로그인해 여러 로드맵을 만들고 비교해 대표 로드맵(★)을 선정할 수 있어요.</p>
       </div><Trail now="1-1" goal="졸업" /></div></div>
-      <figure className="peek"><figcaption>예시 · {trackName(t1)} + {trackName(t2)}</figcaption>
-        <div>{SEMS.map((x, i) => { const l = items.filter((c) => c.sem === x); return <section key={x} style={nth(i)}><h2>{semName(x)}</h2>{l.slice(0, 2).map((c) => <p key={c.id}>{c.title}</p>)}{l.length > 2 && <small>외 {l.length - 2}과목</small>}</section>; })}</div>
-      </figure>
       <div className="hello-photo" role="img" aria-label="해 질 무렵의 한성대학교와 한양도성 성곽길" />
     </section>
   );

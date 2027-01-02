@@ -34,7 +34,7 @@ function List() {
   return (
     <div className="page">
       <ExploreTabs at="maps" />
-      <div className="page-head"><h1>로드맵 둘러보기</h1></div>
+      <div className="page-head"><h1>로드맵 광장</h1></div>
       <div className="filters"><input type="search" aria-label="로드맵 검색" placeholder="진로, 제목, 트랙으로 찾기" value={q} onChange={(e) => { setQ(e.target.value); setPage(0); }} /><TrackSelect label="트랙" value={t} empty="모든 트랙" onChange={(v) => { setT(v); setPage(0); }} /></div>
       <h2>학생과 센터가 올린 로드맵</h2>
       <div className="chips inline-chips" role="group" aria-label="종류">{["", "졸업생", "추천", "우수"].map((b) => <button key={b} aria-pressed={badge === b} onClick={() => { setBadge(b); setPage(0); }}>{b || "전체"}</button>)}</div>
@@ -74,7 +74,7 @@ function One({ id }: { id: string }) {
   const can = st.phase === "ready" && st.maps.length > 0;
   return (
     <div className="page">
-      <a href="#/explore" className="back">둘러보기</a>
+      <a href="#/explore" className="back">로드맵 광장</a>
       <div className="page-head"><div><h1>{r.title}{r.badge && <span className="tag">{r.badge}</span>}{r.demo && <span className="tag line">시연 데이터</span>}</h1><p className="muted">{r.career} · {pairName(r)}</p></div><button className="btn main" onClick={() => void take()}>내 로드맵으로 가져오기</button></div>
       {off && <p className="note">학교가 권장한 모듈 조합으로 {trackName(r.track1)}을 채우고, 제2트랙은 비워 두었어요. 가져온 뒤 제2트랙을 정하세요. <a href={ix.tracks.get(r.track1)!.url} target="_blank" rel="noreferrer">학교 교육과정 보기</a></p>}
       {r.demo && <p className="note">화면 시연을 위해 만든 예시예요. 실제 학생의 로드맵이 아니에요.</p>}

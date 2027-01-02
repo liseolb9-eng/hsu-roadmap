@@ -1,5 +1,5 @@
 import { createServer, type IncomingMessage, type ServerResponse } from "node:http";
-import { createHash, randomBytes, randomInt, randomUUID, timingSafeEqual } from "node:crypto";
+import { createHash, randomBytes, randomInt, randomUUID, scryptSync, timingSafeEqual } from "node:crypto";
 import { existsSync, readFileSync, readdirSync, statSync } from "node:fs";
 import { extname, join, relative } from "node:path";
 import { gzipSync } from "node:zlib";
@@ -19,8 +19,21 @@ const ALPHA = "ABCDEFGHJKMNPQRSTVWXYZ23456789";
 export const newCode = () => Array.from({ length: 4 }, () => Array.from({ length: 4 }, () => ALPHA[randomInt(ALPHA.length)]).join("")).join("-");
 const normCode = (s: string) => s.toUpperCase().replace(/[^A-Z0-9]/g, "");
 export const codeHash = (code: string) => sha("code:" + normCode(code));
+const normStudentId = (v: unknown) => text(v, 20).replace(/\s+/g, "");
+const validStudentId = (s: string) => /^\d{6,10}$/.test(s);
+const hashPassword = (pw: string) => {
+  const salt = randomBytes(16).toString("hex");
+  return `${salt}:${scryptSync(pw, salt, 64).toString("hex")}`;
+};
+const verifyPassword = (pw: string, stored: string | null | undefined) => {
+  if (!stored || !stored.includes(":")) return false;
+  const [salt, hex] = stored.split(":");
+  if (!salt || !hex) return false;
+  const a = Buffer.from(hex, "hex"), b = scryptSync(pw, salt, 64);
+  return a.length === b.length && timingSafeEqual(a, b);
+};
 
-interface UserRow { id: string; now: string; record: string; version: number; seen: number }
+interface UserRow { id: string; student_id: string | null; pw_hash?: string | null; now: string; record: string; version: number; seen: number }
 interface AdvisorRow { id: string; name: string; unit: string; demo: number }
 interface LetterRow { id: string; user_id: string; advisor_id: string; name: string; title: string; data: string; sent: number; opened: number; reply: string; replied: number; seen: number }
 interface MapRow { id: string; user_id: string | null; title: string; career: string; track1: string; track2: string; items: string; after: string; goals: string; version: number; rep: number; public: number; badge: string; imports: number; demo: number; created: number; updated: number }
@@ -41,6 +54,7 @@ export function createApp({ db, adminKey, dist, secure = false }: { db: Db; admi
 
   const adminToken = sha("admin:" + adminKey + randomUUID());
   let adminFails: number[] = [];
+  const authFails = new Map<string, number[]>();
   let statsCache: { at: number; data: unknown } | null = null;
   const day = (t = Date.now()) => new Date(t + 9 * 3600_000).toISOString().slice(0, 10);
   // 누가 했는지는 남기지 않고 날짜별 횟수만 센다
@@ -48,9 +62,12 @@ export function createApp({ db, adminKey, dist, secure = false }: { db: Db; admi
 
   const cookies = (req: IncomingMessage) => Object.fromEntries((req.headers.cookie ?? "").split(";").map((c) => c.trim().split("=")).filter((p) => p.length === 2));
   const setCookie = (res: ServerResponse, name: string, value: string, days: number) => res.appendHeader("Set-Cookie", `${name}=${value}; Path=/; HttpOnly; SameSite=Lax; Max-Age=${days * 86400}${secure ? "; Secure" : ""}`);
-  const userOf = (req: IncomingMessage): UserRow => {
+  const maybeUserOf = (req: IncomingMessage): UserRow | undefined => {
     const t = cookies(req).sid;
-    const u = t && db.get<UserRow>("SELECT u.id,u.now,u.record,u.version,u.seen FROM sessions s JOIN users u ON u.id=s.user_id WHERE s.token_hash=?", sha(t));
+    return t ? db.get<UserRow>("SELECT u.id,u.student_id,u.now,u.record,u.version,u.seen FROM sessions s JOIN users u ON u.id=s.user_id WHERE s.token_hash=?", sha(t)) : undefined;
+  };
+  const userOf = (req: IncomingMessage): UserRow => {
+    const u = maybeUserOf(req);
     if (!u) throw new HttpError(401, "로그인이 필요해요.");
     if (day(u.seen) !== day()) count("방문한 학생");
     if (Date.now() - u.seen > 3600_000 || day(u.seen) !== day()) db.run("UPDATE users SET seen=? WHERE id=?", Date.now(), u.id);
@@ -75,13 +92,55 @@ export function createApp({ db, adminKey, dist, secure = false }: { db: Db; admi
   const sem = (v: unknown) => (SEMS.includes(v as string) ? (v as string) : "1-1");
   const mapOut = (r: MapRow) => ({ id: r.id, title: r.title, career: r.career, track1: r.track1, track2: r.track2, items: JSON.parse(r.items), after: r.after, goals: JSON.parse(r.goals), version: r.version, rep: !!r.rep, public: !!r.public, badge: r.badge, imports: r.imports, updated: r.updated });
   // tag는 저장하지 못한 내용을 다른 계정에 되살리지 않으려고 기기에서 견주는 값이다
-  const meOut = (u: UserRow) => ({ tag: sha("tag:" + u.id).slice(0, 12), now: u.now, record: JSON.parse(u.record), version: u.version, roadmaps: db.all<MapRow>("SELECT * FROM roadmaps WHERE user_id=? ORDER BY rep DESC, created", u.id).map(mapOut) });
+  const meOut = (u: UserRow) => ({ tag: sha("tag:" + u.id).slice(0, 12), studentId: u.student_id ?? null, now: u.now, record: JSON.parse(u.record), version: u.version, roadmaps: db.all<MapRow>("SELECT * FROM roadmaps WHERE user_id=? ORDER BY rep DESC, created", u.id).map(mapOut) });
   const mapIn = (b: Record<string, unknown>) => ({ title: text(b.title, 60).trim() || "내 로드맵", career: text(b.career, 60).trim(), track1: track(b.track1), track2: track(b.track2), items: JSON.stringify(cleanItems(b.items ?? [], null).filter((i) => !i.done)), after: text(b.after, 3000), goals: JSON.stringify(cleanGoals(b.goals)) });
   const card = (r: MapRow) => ({ id: r.id, title: r.title, career: r.career, track1: r.track1, track2: r.track2, badge: r.badge, imports: r.imports, demo: !!r.demo, updated: r.updated });
 
   type Handler = (req: IncomingMessage, res: ServerResponse, p: string[], q: URLSearchParams) => unknown;
   const routes: [string, RegExp, Handler][] = [
     ["GET", /^\/api\/health$/, () => ({ ok: true, users: db.get<{ n: number }>("SELECT count(*) n FROM users")!.n })],
+    ["POST", /^\/api\/auth\/register$/, async (req, res) => {
+      const b = await body(req);
+      const studentId = normStudentId(b.studentId);
+      const password = text(b.password, 100);
+      if (!validStudentId(studentId)) throw new HttpError(400, "학번은 숫자 6~10자리로 입력해 주세요. (예: 2612345)");
+      if (password.length < 4) throw new HttpError(400, "비밀번호는 4자 이상으로 입력해 주세요.");
+      if (db.get("SELECT 1 FROM users WHERE student_id=?", studentId)) throw new HttpError(409, "이미 등록된 학번이에요. 로그인 탭에서 로그인해 주세요.");
+      const pwHash = hashPassword(password);
+      const guest = maybeUserOf(req);
+      if (guest && !guest.student_id) {
+        // 비로그인 상태로 만들던 로드맵이 있으면 그대로 학번 계정에 연결한다
+        db.run("UPDATE users SET student_id=?, pw_hash=?, seen=? WHERE id=?", studentId, pwHash, Date.now(), guest.id);
+        return { me: meOut(db.get<UserRow>("SELECT * FROM users WHERE id=?", guest.id)!) };
+      }
+      const id = randomUUID(), code = newCode(), now = Date.now();
+      db.tx(() => {
+        db.run("INSERT INTO users(id,code_hash,student_id,pw_hash,now,created,seen) VALUES(?,?,?,?,?,?,?)", id, codeHash(code), studentId, pwHash, sem(b.now), now, now);
+        login(res, id);
+        count("가입");
+        count("방문한 학생");
+      });
+      return { me: meOut(db.get<UserRow>("SELECT * FROM users WHERE id=?", id)!) };
+    }],
+    ["POST", /^\/api\/auth\/login$/, async (req, res) => {
+      const b = await body(req);
+      const studentId = normStudentId(b.studentId);
+      const password = text(b.password, 100);
+      if (!validStudentId(studentId) || !password) throw new HttpError(400, "학번과 비밀번호를 모두 입력해 주세요.");
+      const t = Date.now();
+      const fails = (authFails.get(studentId) ?? []).filter((x) => t - x < 60_000);
+      if (fails.length >= 10) throw new HttpError(429, "로그인 시도가 많아요. 1분 뒤에 다시 시도해 주세요.");
+      const u = db.get<UserRow>("SELECT * FROM users WHERE student_id=?", studentId);
+      if (!u || !verifyPassword(password, u.pw_hash)) {
+        fails.push(t);
+        authFails.set(studentId, fails);
+        throw new HttpError(401, "학번 또는 비밀번호가 맞지 않아요.");
+      }
+      authFails.delete(studentId);
+      db.run("UPDATE users SET seen=? WHERE id=?", t, u.id);
+      login(res, u.id);
+      return { me: meOut(u) };
+    }],
     ["POST", /^\/api\/session$/, async (req, res) => {
       const b = await body(req);
       const id = randomUUID(), code = newCode(), now = Date.now();

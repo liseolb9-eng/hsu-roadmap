@@ -145,3 +145,42 @@ test("기록 형식이 틀리거나 너무 많으면 거절하고, 긴 글은 �
   assert.equal((await a("PUT", "/notes", { note: { ...note, key: "K120" } })).status, 400);
   assert.equal((await a("PUT", "/notes", { note, version: 1 })).status, 200, "꽉 차도 있던 기록은 고칠 수 있다");
 });
+
+test("학번·비밀번호 가입·로그인·게스트 계정 전환·다중 로드맵 대표 선정이 동작한다", async () => {
+  const a = client(), b = client();
+  // 형식 검사
+  assert.equal((await a("POST", "/auth/register", { studentId: "abc", password: "pass" })).status, 400);
+  assert.equal((await a("POST", "/auth/register", { studentId: "2612345", password: "12" })).status, 400);
+
+  // 게스트로 로드맵을 먼저 만든 뒤 학번 등록 시 기존 로드맵이 그대로 유지된다
+  await a("POST", "/session", { now: "3-1" });
+  const m1 = (await a("POST", "/roadmaps", { title: "1안 빅데이터", track1: "T02", track2: "T04", items: [item] })).data;
+  const reg = await a("POST", "/auth/register", { studentId: "2612345", password: "mypassword" });
+  assert.equal(reg.status, 200);
+  assert.equal(reg.data.me.studentId, "2612345");
+  assert.equal(reg.data.me.roadmaps.length, 1);
+
+  // 중복 학번 가입 거절
+  assert.equal((await b("POST", "/auth/register", { studentId: "2612345", password: "other" })).status, 409);
+
+  // 틀린 비밀번호 거절 + 올바른 로그인 성공
+  assert.equal((await b("POST", "/auth/login", { studentId: "2612345", password: "wrong" })).status, 401);
+  const log = await b("POST", "/auth/login", { studentId: "2612345", password: "mypassword" });
+  assert.equal(log.status, 200);
+  assert.equal(log.data.me.studentId, "2612345");
+
+  // 두 번째 로드맵을 만들고 대표 로드맵(별표) 전환
+  const m2 = (await b("POST", "/roadmaps", { title: "2안 AI보안", track1: "T46", track2: "T47", items: [item] })).data;
+  assert.equal(m2.rep, false);
+  await b("POST", `/roadmaps/${m2.id}/rep`);
+  const me = (await b("GET", "/me")).data;
+  assert.equal(me.roadmaps[0].id, m2.id);
+  assert.equal(me.roadmaps[0].rep, true);
+  assert.equal(me.roadmaps[1].id, m1.id);
+  assert.equal(me.roadmaps[1].rep, false);
+
+  // 공개 로드맵에 학번이나 비밀번호 해시가 절대 노출되지 않는다
+  await b("PUT", `/roadmaps/${m2.id}`, { ...m2, public: true });
+  const pub = await client()("GET", `/explore/${m2.id}`);
+  assert.doesNotMatch(JSON.stringify(pub.data), /2612345|mypassword|pw_hash|student_id/);
+});

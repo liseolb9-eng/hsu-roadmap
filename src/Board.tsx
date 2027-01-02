@@ -14,6 +14,7 @@ import { trackNotices } from "../shared/trackrules.ts";
 import { NoteButton } from "./Notes.tsx";
 import { filled } from "../shared/note.ts";
 import { PathPick } from "./Start.tsx";
+import { CompareMapsModal } from "./MapCompare.tsx";
 import { Down, Menu, Modal, Plus, SemSelect, TYPE_LABEL, TrackSelect, Undo, ZONE_LABEL, go } from "./ui.tsx";
 
 export type DragData = { id: string; kind: Kind } | { add: Omit<Item, "id" | "sem">; code?: string };
@@ -21,7 +22,7 @@ let dragging: DragData | null = null;
 const dragKind = () => (dragging ? ("id" in dragging ? dragging.kind : dragging.add.kind) : null);
 export const startDrag = (e: DragEvent, d: DragData) => { dragging = d; e.dataTransfer.effectAllowed = "move"; e.dataTransfer.setData("text/plain", "roadmap"); };
 
-type Dlg = "paste" | "verify" | "redraft" | "edit" | "delete";
+type Dlg = "paste" | "verify" | "redraft" | "edit" | "delete" | "compare";
 
 export function Board() {
   const st = useStore();
@@ -64,6 +65,7 @@ export function Board() {
   return (
     <div className={"board-page" + (add ? " with-drawer" : "")}>
       <div className="board-main">
+        <MapStrip map={map} maps={st.maps} onCompare={() => setDlg("compare")} />
         <MapHead map={map} maps={st.maps} onDlg={setDlg} onAdd={() => open(mob, "course")} />
         <CreditBar s={s} names={{ t1: trackName(map.track1), t2: trackName(map.track2) }} />
         {map.track1 && !map.items.some((i) => i.kind === "course" && !i.done) && s.total.done < s.total.need && <section className="ask-box"><b>남은 학기에 담은 과목이 없어요. 졸업까지 들을 과목을 채워 드릴까요?</b><div className="row"><button className="btn main" onClick={() => setDlg("redraft")}>네, 채워 주세요</button></div></section>}
@@ -102,6 +104,7 @@ export function Board() {
       {dlg === "verify" && <Verify map={map} onClose={() => setDlg(null)} />}
       {dlg === "redraft" && <Redraft map={map} now={st.now} onClose={() => setDlg(null)} />}
       {dlg === "edit" && <EditInfo map={map} onRedraft={() => setDlg("redraft")} onClose={() => setDlg(null)} />}
+      {dlg === "compare" && <CompareMapsModal onClose={() => setDlg(null)} />}
       {dlg === "delete" && <Modal title="로드맵 지우기" onClose={() => setDlg(null)}><p>‘{map.title}’의 계획을 지워요. 이수내역은 다른 로드맵에 그대로 남아요. 되돌릴 수 없어요.</p><div className="row"><button className="btn danger" onClick={() => { setDlg(null); void deleteMap(map.id).then(() => toast("로드맵을 지웠어요."), (e) => toast(e.message)); }}>로드맵 지우기</button><button className="btn" onClick={() => setDlg(null)}>그대로 두기</button></div></Modal>}
     </div>
   );
@@ -109,15 +112,70 @@ export function Board() {
 const RANK = { t1: 0, t2: 1, gen: 2, free: 3 };
 const order = (s: Summary) => (a: Item, b: Item) => Number(!!a.open) - Number(!!b.open) || RANK[s.zoneOf.get(a.id)?.zone ?? "free"] - RANK[s.zoneOf.get(b.id)?.zone ?? "free"];
 
+/** 여러 로드맵 사이를 오가며 별(★)로 대표 로드맵을 지정하고, 나란히 비교할 수 있는 상단 바 */
+function MapStrip({ map, maps, onCompare }: { map: SavedMap; maps: SavedMap[]; onCompare: () => void }) {
+  return (
+    <section className="map-strip" aria-label="내 로드맵 목록">
+      <div className="map-strip-list" role="tablist" aria-label="저장된 로드맵">
+        {maps.map((m) => {
+          const active = m.id === map.id;
+          return (
+            <div key={m.id} className={"map-pill" + (active ? " active" : "") + (m.rep ? " is-rep" : "")}>
+              <button
+                type="button"
+                className={"pill-star" + (m.rep ? " on" : "")}
+                aria-label={m.rep ? `${m.title} (대표 로드맵)` : `${m.title}을(를) 대표 로드맵으로 선정`}
+                title={m.rep ? "대표 로드맵" : "클릭해서 대표 로드맵으로 선정"}
+                onClick={() => { if (!m.rep) void setRep(m.id).catch((e) => toast((e as Error).message)); }}
+              >
+                {m.rep ? "★" : "☆"}
+              </button>
+              <button
+                type="button"
+                role="tab"
+                aria-selected={active}
+                className="pill-open"
+                onClick={() => setCur(m.id)}
+              >
+                <b>{m.title}</b>
+                <small>{pairName(m)}</small>
+              </button>
+            </div>
+          );
+        })}
+      </div>
+      <div className="map-strip-actions">
+        {maps.length >= 2 && (
+          <button type="button" className="btn" onClick={onCompare}>내 로드맵 비교 ({maps.length})</button>
+        )}
+        <button type="button" className="btn quiet" onClick={() => go("new")}>
+          {maps.length >= 2 ? "+ 새 로드맵" : "+ 비교할 새 로드맵 만들기"}
+        </button>
+      </div>
+    </section>
+  );
+}
+
 function MapHead({ map, maps, onDlg, onAdd }: { map: SavedMap; maps: SavedMap[]; onDlg: (d: Dlg) => void; onAdd: () => void }) {
-  const copy = () => void createMap({ ...map, title: `${map.title} 사본`.slice(0, 60) }).then(() => toast("사본을 만들었어요. 마음껏 바꿔 보세요."), (e) => toast(e.message));
+  const copy = () => void createMap({ ...map, title: `${map.title} 사본`.slice(0, 60) }).then(() => toast("사본을 만들었어요. 비교하면서 마음껏 바꿔 보세요."), (e) => toast(e.message));
   return (
     <div className="map-head">
       <div>
-        <Menu className="map-title" label={<><h1>{map.title}</h1><Down /></>}>
-          {maps.map((m) => <button key={m.id} aria-current={m.id === map.id} onClick={() => setCur(m.id)}>{m.title}{m.rep && <span className="tag">대표</span>}{m.public && <span className="tag line">공개</span>}</button>)}
-          <hr /><button onClick={() => go("new")}>새 로드맵 만들기</button>
-        </Menu>
+        <div className="map-title-row">
+          <Menu className="map-title" label={<><h1>{map.title}</h1><Down /></>}>
+            {maps.map((m) => <button key={m.id} aria-current={m.id === map.id} onClick={() => setCur(m.id)}>{m.rep ? "★ " : ""}{m.title}{m.rep && <span className="tag">대표</span>}{m.public && <span className="tag line">공개</span>}</button>)}
+            <hr /><button onClick={() => go("new")}>새 로드맵 만들기</button>
+          </Menu>
+          <button
+            type="button"
+            className={"rep-star" + (map.rep ? " on" : "")}
+            aria-pressed={map.rep}
+            onClick={() => { if (!map.rep) void setRep(map.id).catch((e) => toast((e as Error).message)); }}
+            title={map.rep ? "현재 대표 로드맵이에요" : "클릭해서 대표 로드맵으로 선정"}
+          >
+            {map.rep ? "★ 대표 로드맵" : "☆ 대표로 선정"}
+          </button>
+        </div>
         <p className="map-sub">{map.career ? `${map.career} · ` : ""}{pairName(map)} <button className="link" onClick={() => onDlg("edit")}>진로·트랙 바꾸기</button></p>
       </div>
       <div className="row tools">
@@ -125,7 +183,8 @@ function MapHead({ map, maps, onDlg, onAdd }: { map: SavedMap; maps: SavedMap[];
         <button className="btn" onClick={() => onDlg("paste")}>성적표 올리기</button>
         <Menu label="더 보기">
           <button onClick={copy}>사본 만들기</button>
-          {!map.rep && <button onClick={() => void setRep(map.id).catch((e) => toast(e.message))}>대표 로드맵으로 정하기</button>}
+          {maps.length >= 2 && <button onClick={() => onDlg("compare")}>내 로드맵 나란히 비교</button>}
+          {!map.rep && <button onClick={() => void setRep(map.id).catch((e) => toast(e.message))}>★ 대표 로드맵으로 정하기</button>}
           <button onClick={() => { if (!map.public) track("로드맵 공개"); patchMap({ public: !map.public }); toast(map.public ? "공개를 껐어요." : "익명으로 공개했어요. 성적과 이수 여부는 보이지 않아요."); }}>{map.public ? "공개 끄기" : "익명으로 공개하기"}</button>
           <button className="danger" onClick={() => onDlg("delete")}>로드맵 지우기</button>
         </Menu>

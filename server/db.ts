@@ -8,7 +8,7 @@ export function openDb(path: string) {
   db.exec(`
     PRAGMA journal_mode = WAL; PRAGMA synchronous = NORMAL; PRAGMA foreign_keys = ON; PRAGMA busy_timeout = 4000;
     CREATE TABLE IF NOT EXISTS users(
-      id TEXT PRIMARY KEY, code_hash TEXT NOT NULL UNIQUE, now TEXT NOT NULL DEFAULT '1-1',
+      id TEXT PRIMARY KEY, code_hash TEXT NOT NULL UNIQUE, student_id TEXT, pw_hash TEXT, now TEXT NOT NULL DEFAULT '1-1',
       record TEXT NOT NULL DEFAULT '[]', version INTEGER NOT NULL DEFAULT 1,
       created INTEGER NOT NULL, seen INTEGER NOT NULL, demo INTEGER NOT NULL DEFAULT 0);
     CREATE TABLE IF NOT EXISTS sessions(token_hash TEXT PRIMARY KEY, user_id TEXT NOT NULL REFERENCES users(id) ON DELETE CASCADE, created INTEGER NOT NULL);
@@ -37,6 +37,11 @@ export function openDb(path: string) {
     CREATE INDEX IF NOT EXISTS letters_advisor ON letters(advisor_id);
     CREATE TABLE IF NOT EXISTS events(day TEXT NOT NULL, name TEXT NOT NULL, count INTEGER NOT NULL, PRIMARY KEY(day, name));
   `);
+  // 기존 DB 파일에 학번·비밀번호 컬럼이 없으면 무중단 마이그레이션으로 추가한다
+  const cols = new Set((db.prepare("PRAGMA table_info(users)").all() as { name: string }[]).map((c) => c.name));
+  if (!cols.has("student_id")) db.exec("ALTER TABLE users ADD COLUMN student_id TEXT");
+  if (!cols.has("pw_hash")) db.exec("ALTER TABLE users ADD COLUMN pw_hash TEXT");
+  db.exec("CREATE UNIQUE INDEX IF NOT EXISTS users_student_id ON users(student_id) WHERE student_id IS NOT NULL");
   const cache = new Map<string, ReturnType<DatabaseSync["prepare"]>>();
   const st = (sql: string) => { let s = cache.get(sql); if (!s) cache.set(sql, (s = db.prepare(sql))); return s; };
   return {

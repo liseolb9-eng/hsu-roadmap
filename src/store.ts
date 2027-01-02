@@ -23,11 +23,11 @@ export const pairName = (r: { track1: string; track2: string }) => [trackName(r.
 
 export interface SavedMap extends Roadmap { version: number; rep: boolean; public: boolean; badge: string }
 export interface SavedNote extends Note { version: number }
-interface Me { tag: string; now: string; record: Item[]; version: number; roadmaps: SavedMap[] }
+interface Me { tag: string; studentId?: string | null; now: string; record: Item[]; version: number; roadmaps: SavedMap[] }
 export type SaveState = "saved" | "saving" | "offline";
-interface State { letters: Letter[]; tag: string; notes: SavedNote[]; phase: "loading" | "new" | "ready" | "down"; now: string; record: Item[]; version: number; maps: SavedMap[]; cur: string; save: SaveState; code: string | null; toast: { text: string; undo?: boolean } | null }
+interface State { letters: Letter[]; tag: string; studentId: string | null; notes: SavedNote[]; phase: "loading" | "new" | "ready" | "down"; now: string; record: Item[]; version: number; maps: SavedMap[]; cur: string; save: SaveState; code: string | null; toast: { text: string; undo?: boolean } | null }
 
-let state: State = { tag: "", letters: [], notes: [], phase: "loading", now: "1-1", record: [], version: 0, maps: [], cur: "", save: "saved", code: null, toast: null };
+let state: State = { tag: "", studentId: null, letters: [], notes: [], phase: "loading", now: "1-1", record: [], version: 0, maps: [], cur: "", save: "saved", code: null, toast: null };
 const subs = new Set<() => void>();
 const set = (p: Partial<State>) => { state = { ...state, ...p }; subs.forEach((f) => f()); };
 export const useStore = () => useSyncExternalStore((f) => { subs.add(f); return () => subs.delete(f); }, () => state);
@@ -106,7 +106,7 @@ function accept(me: Me, extra: Partial<State> = {}) {
   if (!me.roadmaps.some((m) => m.id === cur)) cur = me.roadmaps[0]?.id ?? "";
   history.length = 0;
   if (me.tag !== state.tag) set({ letters: [] });
-  set({ phase: "ready", tag: me.tag, now: me.now, record: me.record, version: me.version, maps: me.roadmaps, cur, save: "saved", ...extra });
+  set({ phase: "ready", tag: me.tag, studentId: me.studentId ?? null, now: me.now, record: me.record, version: me.version, maps: me.roadmaps, cur, save: "saved", ...extra });
 }
 export async function load() {
   try {
@@ -131,6 +131,21 @@ export async function ensureSession(now: string) {
   const { code, me } = await api<{ code: string; me: Me }>("POST", "/session", { now });
   accept(me, { code, notes: [] });
 }
+export async function loginStudent(studentId: string, password: string) {
+  if (state.phase === "ready") await flush();
+  const { me } = await api<{ me: Me }>("POST", "/auth/login", { studentId, password });
+  dirty.me = false; dirty.maps.clear(); dirty.notes.clear(); remember();
+  const { notes } = await api<{ notes: SavedNote[] }>("GET", "/notes");
+  accept(me, { cur: me.roadmaps[0]?.id ?? "", notes, code: null });
+}
+export async function registerStudent(studentId: string, password: string, now = state.now) {
+  if (state.phase === "ready") await flush();
+  const { me } = await api<{ me: Me }>("POST", "/auth/register", { studentId, password, now });
+  const sameAccount = me.tag === state.tag;
+  if (!sameAccount) { dirty.me = false; dirty.maps.clear(); dirty.notes.clear(); remember(); }
+  const { notes } = await api<{ notes: SavedNote[] }>("GET", "/notes");
+  accept(me, { cur: sameAccount ? state.cur || (me.roadmaps[0]?.id ?? "") : me.roadmaps[0]?.id ?? "", notes, code: null });
+}
 export async function resume(code: string) {
   if (state.phase === "ready") await flush();
   const { me } = await api<{ me: Me }>("POST", "/session/resume", { code });
@@ -147,8 +162,8 @@ export async function loadLetters() {
 export function seeLetter(id: string) { set({ letters: state.letters.map((l) => (l.id === id ? { ...l, seen: true } : l)) }); void api("POST", `/letters/${id}/seen`).catch(() => {}); }
 export async function newCode() { const { code } = await api<{ code: string }>("POST", "/me/code"); set({ code }); }
 export const hideCode = () => set({ code: null });
-export async function signOut() { await flush(); await api("POST", "/session/end"); localStorage.removeItem(CUR); set({ phase: "new", maps: [], record: [], notes: [], letters: [], tag: "", cur: "" }); }
-export async function removeAccount() { await api("DELETE", "/me"); localStorage.removeItem(CUR); localStorage.removeItem(PENDING); set({ phase: "new", maps: [], record: [], notes: [], letters: [], tag: "", cur: "" }); }
+export async function signOut() { await flush(); await api("POST", "/session/end"); localStorage.removeItem(CUR); set({ phase: "new", studentId: null, maps: [], record: [], notes: [], letters: [], tag: "", cur: "", code: null }); }
+export async function removeAccount() { await api("DELETE", "/me"); localStorage.removeItem(CUR); localStorage.removeItem(PENDING); set({ phase: "new", studentId: null, maps: [], record: [], notes: [], letters: [], tag: "", cur: "", code: null }); }
 
 /* ---------- 로드맵 보기와 고치기 ---------- */
 // 이수한 항목은 사실이라 모든 로드맵이 함께 쓴다. 계획 항목만 로드맵마다 따로 저장한다
@@ -225,7 +240,13 @@ export async function createMap(m: Partial<Roadmap>) {
   setCur(made.id);
   return made;
 }
-export async function setRep(id: string) { await flush(); await api("POST", `/roadmaps/${id}/rep`); set({ maps: state.maps.map((m) => ({ ...m, rep: m.id === id })) }); toast("대표 로드맵으로 정했어요."); }
+export async function setRep(id: string) {
+  await flush();
+  await api("POST", `/roadmaps/${id}/rep`);
+  const target = state.maps.find((m) => m.id === id);
+  set({ maps: state.maps.map((m) => ({ ...m, rep: m.id === id })) });
+  toast(target ? `‘${target.title}’을(를) 대표 로드맵(★)으로 선정했어요.` : "대표 로드맵(★)으로 선정했어요.");
+}
 export async function deleteMap(id: string) {
   await flush();
   await api("DELETE", `/roadmaps/${id}`);
